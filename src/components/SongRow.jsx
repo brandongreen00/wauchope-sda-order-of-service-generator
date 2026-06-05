@@ -34,12 +34,12 @@ export default function SongRow({ label, value, onChange, onRemove, hideSearch =
       )}
 
       <select
-        className="song-row__key"
+        className={`song-row__key${value.key ? '' : ' is-empty'}`}
         value={value.key || ''}
         onChange={(e) => update({ key: e.target.value })}
         aria-label="Key"
       >
-        <option value="">Key</option>
+        <option value="">No key</option>
         {KEYS.map((k) => (
           <option key={k} value={k}>{k}</option>
         ))}

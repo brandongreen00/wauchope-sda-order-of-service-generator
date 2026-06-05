@@ -23,6 +23,7 @@ const DEFAULT_STATE = {
     { id: 'pw3', number: 460, title: 'As Water To The Thirsty', key: 'D', modulation: null },
   ],
   kidsSong: { id: 'kids', number: null, title: 'He’s Able', key: 'E', modulation: null },
+  childrensStory: true,
   hymns: {
     invocational: { number: 567, title: 'Have Thine Own Way', key: 'C', modulation: null },
     postOffering: { number: 12, title: 'Joyful Joyful', key: 'D', modulation: null },

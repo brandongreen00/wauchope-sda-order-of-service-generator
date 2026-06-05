@@ -1,12 +1,11 @@
 import SongRow from './SongRow.jsx';
-import { KEYS } from '../data/keys.js';
 
 function makeBlankSong() {
   return {
     id: crypto.randomUUID(),
     number: null,
     title: '',
-    key: KEYS[0],
+    key: '',
     modulation: null,
   };
 }
