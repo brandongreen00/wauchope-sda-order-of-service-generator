@@ -185,6 +185,12 @@ h1 {
   color: #999;
 }
 
+/* "No key" reads as a muted, placeholder-style choice so an unset key is
+   visually distinct from a deliberately chosen one. */
+.song-row__key.is-empty {
+  color: var(--muted);
+}
+
 .modulation {
   display: flex;
   align-items: center;
@@ -193,6 +199,35 @@ h1 {
 
 .modulation input[type="checkbox"] {
   margin: 0;
+}
+
+/* Children's-story toggle: checkbox + label with a live hint describing what
+   the generated PDF will print. */
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+
+.toggle-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 500;
+}
+
+.toggle-row__hint {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .btn {
@@ -366,6 +401,16 @@ h1 {
     content: ' Modulates';
     font-size: 13px;
     color: var(--muted);
+  }
+
+  .toggle-row {
+    gap: 12px;
+    padding: 4px 0;
+  }
+
+  .toggle-row input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
   }
 
   .btn-remove {

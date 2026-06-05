@@ -92,6 +92,9 @@ function kidsSongLine(kids) {
 
 function HalfContent({ state }) {
   const { date, people, classes, praiseWorship, kidsSong, hymns } = state;
+  // Only an explicit `false` removes the children's story, so older saved
+  // states (and the node preview) without the flag still print it.
+  const hasChildrensStory = state.childrensStory !== false;
   return (
     <View>
       <Text style={styles.title}>Order of Service for {date.day} {date.month}</Text>
@@ -144,7 +147,9 @@ function HalfContent({ state }) {
         <Text style={styles.bold}>Hymn: </Text>{songLine(hymns.postOffering)}
       </Text>
       <Text style={[styles.line, styles.bold]}>Main offering</Text>
-      <Text style={[styles.line, styles.bold]}>Children’s Story</Text>
+      <Text style={[styles.line, styles.bold]}>
+        {hasChildrensStory ? 'Children’s Story' : 'NO Children’s Story'}
+      </Text>
       <Text style={styles.line}>
         <Text style={styles.bold}>Hymn: </Text>{songLine(hymns.beforeSermon)}
       </Text>

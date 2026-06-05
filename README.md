@@ -90,6 +90,12 @@ The site will then be live at
 - **Modulation** is rendered as `G → A` (Unicode arrow). The bundled
   Liberation Sans font is used because Helvetica (the built-in `@react-pdf/renderer`
   font) does not include `→`.
+- **Keys are optional:** pick **No key** in any key dropdown to leave a song or
+  hymn keyless. The PDF then omits the key (and the dash that would precede it).
+  Newly added Praise & Worship songs start with no key.
+- **Children's Story** is toggleable. When the *Include a children's story*
+  switch is off, the order of service prints **NO Children's Story** in place of
+  the usual **Children's Story** line.
 
 ## Font license
 

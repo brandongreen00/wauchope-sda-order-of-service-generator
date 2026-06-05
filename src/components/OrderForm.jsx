@@ -2,6 +2,7 @@ import PeopleSection from './PeopleSection.jsx';
 import ClassesSection from './ClassesSection.jsx';
 import PraiseWorshipSection from './PraiseWorshipSection.jsx';
 import HymnsSection from './HymnsSection.jsx';
+import ChildrensStorySection from './ChildrensStorySection.jsx';
 import { MONTHS } from '../data/keys.js';
 
 export default function OrderForm({ state, setState, onGenerate, generating }) {
@@ -53,6 +54,11 @@ export default function OrderForm({ state, setState, onGenerate, generating }) {
       <HymnsSection
         value={state.hymns}
         onChange={(hymns) => setState({ ...state, hymns })}
+      />
+
+      <ChildrensStorySection
+        value={state.childrensStory}
+        onChange={(childrensStory) => setState({ ...state, childrensStory })}
       />
 
       <div className="generate">
