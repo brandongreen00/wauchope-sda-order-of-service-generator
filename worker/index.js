@@ -8,7 +8,10 @@ const TTL = 604800;
 const trunc = (s, n = 200) => (typeof s === 'string' ? s.slice(0, n) : null);
 // Gmail's forwarding envelope sender (user+caf_=<dest>=<domain>@gmail.com) encodes the
 // secret recipient, so local parts are never logged or stored: keep the domain only.
-const redactLocalParts = (s) => String(s).replace(/[^\s;=<>"(),]+@([A-Za-z0-9.-]+)/g, '…@$1');
+// The local part may itself contain '=' (Gmail's SRS form), so take everything up to the '@'
+// and keep only a leading "key=" such as "smtp.mailfrom=".
+const redactLocalParts = (s) =>
+  String(s).replace(/([a-zA-Z.]+=)?[^\s;<>"(),]+@([A-Za-z0-9.-]+)/g, (m, key, domain) => `${key ?? ''}…@${domain}`);
 const domainOf = (addr) => (typeof addr === 'string' && addr.includes('@') ? addr.slice(addr.lastIndexOf('@') + 1).toLowerCase() : null);
 
 export default {
