@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadHymnal, createMatcher } from '../prefill/hymnal.js';
 
-export default function HymnSearchInput({ value, onChange, describedBy }) {
+export default function HymnSearchInput({ value, onChange, describedBy, titlePlaceholder = 'Hymn title' }) {
   const [hymns, setHymns] = useState([]);
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value.title || '');
   const debounceRef = useRef(null);
   const containerRef = useRef(null);
+  const titleRef = useRef(null);
+  const listRef = useRef(null);
 
   useEffect(() => {
     loadHymnal().then(setHymns);
@@ -30,6 +32,8 @@ export default function HymnSearchInput({ value, onChange, describedBy }) {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
+
+  useEffect(() => () => clearTimeout(debounceRef.current), []);
 
   function handleTitleChange(e) {
     const next = e.target.value;
@@ -69,36 +73,78 @@ export default function HymnSearchInput({ value, onChange, describedBy }) {
     setOpen(false);
   }
 
+  // Keyboard: Down arrow moves into the suggestions, Up/Down move between them,
+  // Escape closes the list and returns to the title.
+  const options = () => Array.from(listRef.current?.querySelectorAll('button') ?? []);
+  function handleTitleKeyDown(e) {
+    if (e.key === 'ArrowDown' && open && results.length > 0) {
+      e.preventDefault();
+      options()[0]?.focus();
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      setOpen(false);
+    }
+  }
+  function handleOptionKeyDown(e, i) {
+    const list = options();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      list[Math.min(i + 1, list.length - 1)]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (i === 0) titleRef.current?.focus();
+      else list[i - 1]?.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      titleRef.current?.focus(); // focus first: the title's onFocus reopens the list
+      setOpen(false);
+    }
+  }
+  // Tabbing out of the field closes the list.
+  function handleBlur(e) {
+    if (containerRef.current && !containerRef.current.contains(e.relatedTarget)) setOpen(false);
+  }
+
+  const showList = open && results.length > 0;
+
   return (
-    <div className="hymn-search" ref={containerRef}>
-      <input
-        type="text"
-        placeholder="Hymn title"
-        aria-describedby={describedBy}
-        value={query}
-        onChange={handleTitleChange}
-        onFocus={() => results.length > 0 && setOpen(true)}
-      />
+    <div className="hymn-search" ref={containerRef} onBlur={handleBlur}>
       <input
         type="number"
+        inputMode="numeric"
         className="number-input"
         placeholder="No."
+        aria-label="Number"
         aria-describedby={describedBy}
         value={value.number ?? ''}
         onChange={handleNumberChange}
         min="1"
       />
-      {open && results.length > 0 && (
-        <div className="suggestions">
-          {results.map((h) => (
+      <input
+        ref={titleRef}
+        type="text"
+        className="title-input"
+        placeholder={titlePlaceholder}
+        aria-label="Title"
+        autoComplete="off"
+        aria-describedby={describedBy}
+        value={query}
+        onChange={handleTitleChange}
+        onKeyDown={handleTitleKeyDown}
+        onFocus={() => results.length > 0 && setOpen(true)}
+      />
+      {showList && (
+        <div className="suggestions" ref={listRef}>
+          {results.map((h, i) => (
             <button
               type="button"
               key={h.number}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pickSuggestion(h)}
+              onKeyDown={(e) => handleOptionKeyDown(e, i)}
             >
               <span className="num">{h.number}</span>
-              {h.title}
+              <span className="suggestions__title">{h.title}</span>
             </button>
           ))}
         </div>

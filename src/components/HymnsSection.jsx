@@ -14,32 +14,37 @@ export default function HymnsSection({ value, onChange, fx }) {
     };
   }
   return (
-    <div className="section">
-      <h2>Hymns</h2>
+    <section className="section">
+      <div className="section__head">
+        <h2>Hymns</h2>
+        <p className="section__desc">Type a hymn number to fill in its title. Key and modulation are optional.</p>
+      </div>
       <FieldFlag path="hymns" fx={fx} />
-      <SongRow
-        label="Invocational"
-        value={value.invocational}
-        onChange={(next) => update('invocational', next)}
-      />
-      <SongRow
-        label="Hymn (post-offering)"
-        value={value.postOffering}
-        onChange={(next) => update('postOffering', next)}
-        {...slotProps('postOffering')}
-      />
-      <SongRow
-        label="Hymn (before sermon)"
-        value={value.beforeSermon}
-        onChange={(next) => update('beforeSermon', next)}
-        {...slotProps('beforeSermon')}
-      />
-      <SongRow
-        label="Closing Hymn"
-        value={value.closing}
-        onChange={(next) => update('closing', next)}
-        {...slotProps('closing')}
-      />
-    </div>
+      <div className="song-list">
+        <SongRow
+          label="Invocational"
+          value={value.invocational}
+          onChange={(next) => update('invocational', next)}
+        />
+        <SongRow
+          label="Hymn (post-offering)"
+          value={value.postOffering}
+          onChange={(next) => update('postOffering', next)}
+          {...slotProps('postOffering')}
+        />
+        <SongRow
+          label="Hymn (before sermon)"
+          value={value.beforeSermon}
+          onChange={(next) => update('beforeSermon', next)}
+          {...slotProps('beforeSermon')}
+        />
+        <SongRow
+          label="Closing Hymn"
+          value={value.closing}
+          onChange={(next) => update('closing', next)}
+          {...slotProps('closing')}
+        />
+      </div>
+    </section>
   );
 }

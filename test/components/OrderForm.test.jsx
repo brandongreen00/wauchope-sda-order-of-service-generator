@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
-import OrderForm from '../../src/components/OrderForm.jsx';
+import OrderForm, { fullDate } from '../../src/components/OrderForm.jsx';
 import { emptyState } from '../../src/data/emptyState.js';
 
 beforeEach(() => vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => [] })));
@@ -54,5 +54,39 @@ describe('form updates use the latest state', () => {
     const s = setup();
     fireEvent.click(screen.getByRole('checkbox', { name: /children/i }));
     expect(s.latest.people.av).toBe('Prefilled AV');
+  });
+});
+
+describe('song rows', () => {
+  it('modulation is one choice: a key, or none', () => {
+    const s = setup();
+    const row = screen.getByText('Closing Hymn').closest('.song-row');
+    expect(row).toHaveAttribute('role', 'group');
+    expect(within(row).getByLabelText('Modulates to')).toHaveValue('');
+    fireEvent.change(within(row).getByLabelText('Modulates to'), { target: { value: 'F' } });
+    expect(s.latest.hymns.closing).toMatchObject({ number: 305, title: 'Trust and Obey', modulation: 'F' });
+    fireEvent.change(within(row).getByLabelText('Modulates to'), { target: { value: '' } });
+    expect(s.latest.hymns.closing.modulation).toBeNull();
+  });
+
+  it('each row is a named group with labelled number and title', () => {
+    setup();
+    const row = screen.getByRole('group', { name: 'Closing Hymn' });
+    expect(within(row).getByLabelText('Number')).toBeInTheDocument();
+    expect(within(row).getByLabelText('Title')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Song 1' })).toBeInTheDocument();
+  });
+});
+
+describe('date line', () => {
+  const now = new Date('2026-12-11T01:00:00Z');
+  it('names the weekday and year of the chosen date', () => {
+    expect(fullDate('12', 'December', now)).toBe('Saturday 12 December 2026');
+    expect(fullDate('2', 'January', now)).toBe('Saturday 2 January 2027');
+  });
+  it('is empty when the day and month are not a date', () => {
+    expect(fullDate('31', 'February', now)).toBe('');
+    expect(fullDate('', 'March', now)).toBe('');
+    expect(fullDate('40', 'March', now)).toBe('');
   });
 });
