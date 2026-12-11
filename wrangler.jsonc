@@ -4,12 +4,16 @@
   //   OWNER_ADDRESS     - the owner's verified destination address (Gmail confirmations are passed on to it)
   //   ACCESS_TEAM_DOMAIN - the Zero Trust team URL, e.g. https://<team>.cloudflareaccess.com (no trailing slash)
   //   ACCESS_AUD        - the Access application's Audience (AUD) tag
+  //   BULLETIN_FROM, PASTOR_FROM - the exact From addresses of the bulletin and the pastor's emails
+  //   BULLETIN_DKIM_DOMAINS, PASTOR_DKIM_DOMAINS, OWNER_DKIM_DOMAINS - comma-separated DKIM signing-domain allow-lists per sender class
   //   ALLOWED_EMAILS    - comma-separated sign-in emails allowed in (matches the Access policy)
   "name": "order-of-service",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
+  // Not secret. "spike" stores everything sent to the secret address for 7 days; "verified" applies the trust rule.
+  "vars": { "INTAKE_MODE": "spike" },
   "observability": { "enabled": true },
   // Two exact routes: the bare path (redirected to the trailing slash) and everything under it.
   "routes": [

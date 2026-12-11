@@ -17,7 +17,7 @@ You do not need to do any of this. The agent will:
 
 1. Create the KV namespace (the small storage the Worker writes to).
 2. Deploy the spike Worker, named order-of-service.
-3. Set the two secrets, INBOUND_ADDRESS and OWNER_ADDRESS.
+3. Set the two secrets, INBOUND_ADDRESS and OWNER_ADDRESS. After the spike has shown what real mail looks like, it also sets BULLETIN_FROM, PASTOR_FROM and the BULLETIN_DKIM_DOMAINS, PASTOR_DKIM_DOMAINS and OWNER_DKIM_DOMAINS secrets, then flips INTAKE_MODE to "verified" (a one-line change to `vars` in wrangler.jsonc, then a deploy).
 4. Make the random address and give it to you (in the terminal only).
 
 ### 3. Cloudflare dashboard

@@ -2,6 +2,8 @@
 // real intake is built. Secrets expected: INBOUND_ADDRESS, OWNER_ADDRESS. KV binding: MAIL.
 import { verifyAccess } from './access.js';
 import { PREFIX, classifyPath, jsonResponse, withSecurityHeaders } from './routing.js';
+import { handleApi } from './api.js';
+import { handleVerifiedEmail } from './intake.js';
 import { splitHeaderBlock, parseHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
 
 const GOOGLE_CONFIRM = 'forwarding-noreply@google.com';
@@ -36,16 +38,13 @@ export function createFetchHandler({ verify = verifyAccess } = {}) {
     const apiPrefix = `${PREFIX}/api/`;
     if (cls.path.startsWith(apiPrefix)) {
       if (cls.path === `${apiPrefix}ping`) return jsonResponse({ ok: true });
-      // Hook for Unit 8: the email endpoints (emails, emails/<id>) are routed here, using auth.email.
-      return jsonResponse({ error: 'not_found' }, 404);
+      return handleApi(cls.path, request, env, auth);
     }
     return withSecurityHeaders(await env.ASSETS.fetch(request));
   };
 }
 
-export default {
-  fetch: createFetchHandler(),
-  async email(message, env, ctx) {
+async function spikeEmail(message, env, ctx) {
     try {
       if (String(message.to).toLowerCase() !== String(env.INBOUND_ADDRESS).toLowerCase()) {
         message.setReject('Unknown address');
@@ -88,5 +87,12 @@ export default {
       console.log(JSON.stringify({ kind: 'spike-error', error: String(err && err.message ? err.message : err) }));
       throw err;
     }
+}
+
+export default {
+  fetch: createFetchHandler(),
+  async email(message, env, ctx) {
+    if (env.INTAKE_MODE === 'verified') return handleVerifiedEmail(message, env, ctx);
+    return spikeEmail(message, env, ctx);
   },
 };
