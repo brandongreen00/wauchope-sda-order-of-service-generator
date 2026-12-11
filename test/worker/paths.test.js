@@ -4,11 +4,12 @@ import { createFetchHandler } from '../../worker/index.js';
 import worker from '../../worker/index.js';
 
 const P = '/order-of-service-generator';
-const call = async (path, { headers = {}, ok = true, assets } = {}) => {
+const navigation = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+const call = async (path, { headers = {}, method = 'GET', ok = true, assets } = {}) => {
   const verify = vi.fn(async () => (ok ? { ok: true, email: 'o@example.org' } : { ok: false, reason: 'x' }));
   const ASSETS = { fetch: assets ?? vi.fn(async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })) };
   const handler = createFetchHandler({ verify });
-  const res = await handler(new Request(`https://brandongreen.app${path}`, { headers }), { ASSETS }, {});
+  const res = await handler(new Request(`https://brandongreen.app${path}`, { headers, method }), { ASSETS }, {});
   return { res, verify, ASSETS };
 };
 const expectSecurityHeaders = (res) => {
@@ -40,8 +41,15 @@ describe('path guard', () => {
 });
 
 describe('request checks', () => {
-  it('refuses cross-site requests with 403', async () => {
-    const { res, verify } = await call(`${P}/api/ping`, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+  it.each([
+    ['/api/ping', 'GET', { 'Sec-Fetch-Site': 'cross-site' }],
+    ['/api/emails', 'GET', navigation],
+    ['/assets/app.js', 'GET', navigation],
+    ['/', 'POST', navigation],
+    ['/', 'GET', { ...navigation, 'Sec-Fetch-Dest': 'iframe' }],
+    ['/', 'GET', { ...navigation, 'Sec-Fetch-Mode': 'cors' }],
+  ])('blocks cross-site %s %s %j', async (path, method, headers) => {
+    const { res, verify } = await call(P + path, { method, headers });
     expect(res.status).toBe(403);
     expect(verify).not.toHaveBeenCalled();
     expectSecurityHeaders(res);
@@ -96,10 +104,12 @@ describe('routes', () => {
 describe('the real default export, with real sign-in checking', () => {
   const TEAM = 'https://e2e-team.cloudflareaccess.com';
   const AUD = 'e2e-aud';
+  // The Worker caches public keys by team domain across requests.
+  const teamKeys = generateKeyPair('RS256');
   afterEach(() => vi.unstubAllGlobals());
 
   async function setup() {
-    const { privateKey, publicKey } = await generateKeyPair('RS256');
+    const { privateKey, publicKey } = await teamKeys;
     const jwk = { ...(await exportJWK(publicKey)), kid: 'e2e', alg: 'RS256', use: 'sig' };
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'Content-Type': 'application/json' } })));
     const token = await new SignJWT({ email: 'owner@example.org' })
@@ -109,6 +119,17 @@ describe('the real default export, with real sign-in checking', () => {
     const get = (path, headers = {}) => worker.fetch(new Request(`https://brandongreen.app${path}`, { headers }), env);
     return { token, get, ASSETS };
   }
+
+  it('checks the Access token on a top-level navigation back from the PIN page', async () => {
+    const { token, get, ASSETS } = await setup();
+    const path = `${P}/?from=login`;
+    expect((await get(path, navigation)).status).toBe(401);
+    expect(ASSETS.fetch).not.toHaveBeenCalled();
+    const page = await get(path, { ...navigation, 'Cf-Access-Jwt-Assertion': token });
+    expect(page.status).toBe(200);
+    expect(ASSETS.fetch).toHaveBeenCalledTimes(1);
+    expectSecurityHeaders(page);
+  });
 
   it('a valid token reaches the API and the assets', async () => {
     const { token, get, ASSETS } = await setup();

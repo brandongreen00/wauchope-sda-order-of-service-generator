@@ -29,7 +29,14 @@ export function createFetchHandler({ verify = verifyAccess } = {}) {
     if (cls.kind === 'redirect') {
       return withSecurityHeaders(new Response(null, { status: 301, headers: { Location: `${PREFIX}/${url.search}` } }), { json: true });
     }
-    if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return jsonResponse({ error: 'forbidden' }, 403);
+    if (request.headers.get('Sec-Fetch-Site') === 'cross-site') {
+      // Access redirects from its own domain after PIN verification. Only the
+      // top-level app page can return this way, and it still needs a valid JWT.
+      const appNavigation = request.method === 'GET' && cls.path === `${PREFIX}/` &&
+        request.headers.get('Sec-Fetch-Mode') === 'navigate' &&
+        request.headers.get('Sec-Fetch-Dest') === 'document';
+      if (!appNavigation) return jsonResponse({ error: 'forbidden' }, 403);
+    }
 
     const auth = await verify(request, env);
     if (!auth.ok) return jsonResponse({ error: 'signed_out' }, 401);
