@@ -482,7 +482,7 @@ The owner gets value from the roster first, and the hymns follow.
 - Edge case: an authserv-id of `mx.cloudflare.net.evil` doesn't match.
 - Edge case: folded header lines, comments inside the field, and mixed-case names parse.
 - Edge case: two `From` headers, or one From holding two addresses, are reported as invalid.
-- Edge case: `"pastor@church.example" <attacker@evil.example>` gives the address `attacker@evil.example`.
+- Edge case: `"pastor@church.example.org" <attacker@evil.example.net>` gives the address `attacker@evil.example.net`.
 
 **Verification:** One genuine message of each class is in KV, and the setup doc records the observed headers and the decision-gate outcome.
 

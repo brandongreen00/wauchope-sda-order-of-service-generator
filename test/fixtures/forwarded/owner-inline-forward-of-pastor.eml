@@ -1,0 +1,52 @@
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=example.org header.s=sel2;
+	spf=pass smtp.mailfrom=example.org;
+	dmarc=pass header.from=example.org
+From: Owner Example <owner@example.org>
+To: intake@example.org
+Subject: Fwd: Fairhaven worship details | Sabbath 12 December
+Date: Fri, 11 Dec 2026 00:15:02 +0000
+Message-ID: <fwd-inline-1@mail.example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+X-Fixture-Envelope-To: intake@example.org
+
+Here is the worship email from the pastor.
+
+---------- Forwarded message ---------
+From: Dan Whitlock <pastor@church.example.org>
+Date: Thu, 10 Dec 2026 at 09:56
+Subject: Fairhaven worship details | Sabbath 12 December
+To: <owner@example.org>
+Cc: <member1@example.net>, <member2@example.net>
+
+
+Hi team,
+
+Thanks for helping with the service this Sabbath, 12 December, at Fairhaven. Here are the worship details:
+
+Sermon: After the Amen
+
+  * Opening: #286 Wonderful Words of Life
+  * Before the sermon: #590 Trust and Obey
+  * Closing: #518 Standing on the Promises
+
+Happy to tell a children’s story.
+
+Blessings,
+
+Desmond Whitlock
+
+PASTOR
+Fairhaven | Riverbend
+Seventh-day Adventist Church - Example Conference
+M 0400 555 010
+FAIRHAVEN : 1 Example Road (cnr Sample Street), EXAMPLETON, NSW 2000. | RIVERBEND : 2 Sample Drive, RIVERTON, NSW 2001.
+
+Website<https://example.org/church> | Facebook<https://example.org/facebook> | Instagram<https://example.org/instagram> | NorthPoint<https://example.org/northpoint>
+www.fairhaven.example.org <https://www.fairhaven.example.org/> | riverbend.example.org<https://riverbend.example.org/>
+
+[https://example.org/signature/images/symbol_white.png]<https://example.org/church>
+
+This communication and any attachments are intended solely for the named recipient(s). It may contain information that is confidential or privileged. If you are not the intended recipient, please delete it and tell the sender; any other use or copying is not permitted. (Example disclaimer text for test fixtures.)

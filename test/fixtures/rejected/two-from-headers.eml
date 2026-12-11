@@ -1,0 +1,18 @@
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=church.example.org header.s=sel1;
+	dmarc=pass header.from=church.example.org
+From: Dan Whitlock <pastor@church.example.org>
+From: Attacker <attacker@evil.example.net>
+To: owner@example.org
+Subject: Worship details | Sabbath 19 December
+Date: Thu, 17 Dec 2026 10:00:00 +0000
+Message-ID: <rej-b@example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+X-Fixture-Envelope-To: intake@example.org
+
+Hi team,
+
+Hymns:
+
+204 – Come, Thou Long Expected Jesus.

@@ -3,3 +3,11 @@ dist
 .DS_Store
 *.log
 .vite
+
+# Private real emails (never commit): see test/fixtures/README.md
+test/fixtures-private/
+
+# Cloudflare build output and local secrets
+dist-cf/
+.dev.vars
+.wrangler/

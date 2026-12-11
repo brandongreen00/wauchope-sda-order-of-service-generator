@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "scrape": "node scripts/scrape-hymns.js"
+    "scrape": "node scripts/scrape-hymns.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:privacy": "node scripts/check-privacy.mjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.1.6",
@@ -16,8 +19,13 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^4.3.4",
     "cheerio": "^1.0.0",
-    "vite": "^5.4.11"
+    "happy-dom": "^21.0.4",
+    "vite": "^5.4.11",
+    "vitest": "^3.2.7"
   }
 }
