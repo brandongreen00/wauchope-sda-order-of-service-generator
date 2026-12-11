@@ -6,8 +6,9 @@ import Icon from './Icon.jsx';
 // Everything that came from an email (subjects, source lines, flag text) is
 // rendered only as React text: never in href, src, style, id or key.
 
+// Pin the verified guide while it is only on the feature branch.
 const SETUP_URL =
-  'https://github.com/brandongreen00/wauchope-sda-order-of-service-generator/blob/main/docs/cloudflare-setup.md';
+  'https://github.com/brandongreen00/wauchope-sda-order-of-service-generator/blob/32d8f323574b13cc681f93fa838374a18c1674f9/docs/cloudflare-setup.md';
 
 const TZ = 'Australia/Sydney';
 const SIGNED_OUT_LINE = 'Signed out. Sign in again to load prefill.';
