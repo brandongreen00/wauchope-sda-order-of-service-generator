@@ -1,5 +1,7 @@
 // Spike: records what real forwarded mail looks like (headers, auth results) before the
 // real intake is built. Secrets expected: INBOUND_ADDRESS, OWNER_ADDRESS. KV binding: MAIL.
+import { verifyAccess } from './access.js';
+import { PREFIX, classifyPath, jsonResponse, withSecurityHeaders } from './routing.js';
 import { splitHeaderBlock, parseHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
 
 const GOOGLE_CONFIRM = 'forwarding-noreply@google.com';
@@ -14,7 +16,35 @@ const redactLocalParts = (s) =>
   String(s).replace(/([a-zA-Z.]+=)?[^\s;<>"(),]+@([A-Za-z0-9.-]+)/g, (m, key, domain) => `${key ?? ''}…@${domain}`);
 const domainOf = (addr) => (typeof addr === 'string' && addr.includes('@') ? addr.slice(addr.lastIndexOf('@') + 1).toLowerCase() : null);
 
+/**
+ * The web handler. `verify` is injectable so tests need no network; production uses verifyAccess.
+ * Order: path guard, cross-site refusal, sign-in check, API, assets.
+ */
+export function createFetchHandler({ verify = verifyAccess } = {}) {
+  return async function fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const cls = classifyPath(url.pathname);
+    if (cls.kind === 'reject') return jsonResponse({ error: 'not_found' }, 404);
+    if (cls.kind === 'redirect') {
+      return withSecurityHeaders(new Response(null, { status: 301, headers: { Location: `${PREFIX}/${url.search}` } }), { json: true });
+    }
+    if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return jsonResponse({ error: 'forbidden' }, 403);
+
+    const auth = await verify(request, env);
+    if (!auth.ok) return jsonResponse({ error: 'signed_out' }, 401);
+
+    const apiPrefix = `${PREFIX}/api/`;
+    if (cls.path.startsWith(apiPrefix)) {
+      if (cls.path === `${apiPrefix}ping`) return jsonResponse({ ok: true });
+      // Hook for Unit 8: the email endpoints (emails, emails/<id>) are routed here, using auth.email.
+      return jsonResponse({ error: 'not_found' }, 404);
+    }
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
+  };
+}
+
 export default {
+  fetch: createFetchHandler(),
   async email(message, env, ctx) {
     try {
       if (String(message.to).toLowerCase() !== String(env.INBOUND_ADDRESS).toLowerCase()) {

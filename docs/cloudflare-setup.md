@@ -64,3 +64,49 @@ The agent reads the logs and fills in the findings below.
 2. In Gmail, remove the old forwarding address, add the new one (confirm it as in step 4), and edit the filter to forward to the new one.
 3. The agent updates the INBOUND_ADDRESS secret on the Worker.
 4. In Cloudflare, Email Routing, delete the old routing rule and add one for the new address (same Worker action).
+
+## Part 2: the app behind Access
+
+This puts the app at brandongreen.app/order-of-service-generator, behind a Cloudflare sign-in that only your Gmail can pass. The Worker also checks the sign-in itself, so a mistake in the Access settings still keeps strangers out.
+
+### 1. A placeholder DNS record
+
+1. Cloudflare dashboard, the brandongreen.app zone, DNS, Records, Add record.
+2. Type AAAA, Name `@`, IPv6 address `100::`, Proxy status = Proxied (orange cloud). Save.
+
+This points nowhere real. It only makes Cloudflare route requests for the domain through the Worker.
+
+### 2. The Access application
+
+1. Cloudflare dashboard, Zero Trust, Access, Applications, Add an application, Self-hosted.
+2. Domain: brandongreen.app. Path: `order-of-service-generator`.
+3. Policy: action Allow, rule Emails = your Gmail address. Nothing else.
+4. Login method: One-time PIN only.
+5. Session duration: 1 month.
+6. Save, then copy two things: the Application Audience (AUD) tag, and your team domain (it looks like `https://<team>.cloudflareaccess.com`). Give them to the agent in the terminal, not in chat or the repo.
+
+### 3. Worker secrets
+
+The agent sets these on the Worker with `wrangler secret put`: ACCESS_TEAM_DOMAIN (the team domain), ACCESS_AUD (the AUD tag) and ALLOWED_EMAILS (your Gmail address; commas separate more than one). They are never stored in the repo.
+
+### 4. The deploy workflow's keys
+
+1. Cloudflare dashboard, My Profile, API Tokens, Create Token, Create Custom Token.
+2. Permissions: Account, Workers Scripts, Edit. Zone, Workers Routes, Edit. Account, Workers KV Storage, Edit. Nothing for DNS or Access.
+3. Resources: this account only, and the brandongreen.app zone only.
+4. Set an expiry date (and put a reminder in your calendar to renew it).
+5. GitHub repo, Settings, Secrets and variables, Actions, add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (your account ID, on the dashboard's right-hand side).
+6. Optional: make a GitHub environment called `production` with you as a required reviewer, and add `environment: production` to the job in `.github/workflows/deploy-cloudflare.yml`. Every deploy then waits for your approval.
+
+The workflow deploys on every push to main, after the tests and the privacy check pass.
+
+### Live checks
+
+Do these after the first deploy and tick them off. Use a private window, signed out, unless it says otherwise.
+
+- [ ] The app page, a file such as a script under `/order-of-service-generator/assets/`, a deep path and `/order-of-service-generator/api/ping` each lead to the Access login (none shows the app or any data).
+- [ ] `/order-of-service-generatorX` and `/order-of-service-generator-old` show a not-found, not the app.
+- [ ] The address `order-of-service.<something>.workers.dev` does not exist, and no preview address exists.
+- [ ] Signed in, the app loads and `curl -I https://brandongreen.app/order-of-service-generator/` with your sign-in cookie, or the browser's Network tab, shows `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`.
+- [ ] Signed in on the phone and on the PC: fill in a service, press Generate PDF, and the PDF downloads. Open the browser console (PC) and confirm there are no Content Security Policy errors. If the PDF fails with a "worker-src" or "script-src" error, tell the agent; the policy needs one more allowance.
+- [ ] After the session ends (or after clearing cookies), the app reports being signed out instead of showing an error.
