@@ -110,3 +110,14 @@ Do these after the first deploy and tick them off. Use a private window, signed 
 - [ ] Signed in, the app loads and `curl -I https://brandongreen.app/order-of-service-generator/` with your sign-in cookie, or the browser's Network tab, shows `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`.
 - [ ] Signed in on the phone and on the PC: fill in a service, press Generate PDF, and the PDF downloads. Open the browser console (PC) and confirm there are no Content Security Policy errors. If the PDF fails with a "worker-src" or "script-src" error, tell the agent; the policy needs one more allowance.
 - [ ] After the session ends (or after clearing cookies), the app reports being signed out instead of showing an error.
+
+## Inspecting what the Worker stored (from the PC)
+
+After `npx wrangler login` on the PC, these read the Worker's storage without opening the dashboard:
+
+- List the spike captures: `npx wrangler kv key list --binding MAIL --remote --prefix spike:`
+- Save one as a file (keep it in the git-ignored `test/fixtures-private/`): `npx wrangler kv key get "<key>" --binding MAIL --remote > test/fixtures-private/<name>.eml`
+- List genuine mail once verified mode is on: `npx wrangler kv key list --binding MAIL --remote --prefix mail:`
+- Watch the Worker's log lines live (rejection reasons, spike header summaries): `npx wrangler tail`
+
+Log lines never contain the secret address or any address's local part.
