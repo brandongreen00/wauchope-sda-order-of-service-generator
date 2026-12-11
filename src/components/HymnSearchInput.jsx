@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Fuse from 'fuse.js';
-
-let hymnsPromise = null;
-function loadHymns() {
-  if (!hymnsPromise) {
-    hymnsPromise = fetch(`${import.meta.env.BASE_URL}hymns.json`).then((r) => r.json());
-  }
-  return hymnsPromise;
-}
+import { loadHymnal, createMatcher } from '../prefill/hymnal.js';
 
 export default function HymnSearchInput({ value, onChange }) {
   const [hymns, setHymns] = useState([]);
@@ -18,7 +10,7 @@ export default function HymnSearchInput({ value, onChange }) {
   const containerRef = useRef(null);
 
   useEffect(() => {
-    loadHymns().then(setHymns);
+    loadHymnal().then(setHymns);
   }, []);
 
   // Keep input in sync if the value.title changes externally (e.g. picking a suggestion).
@@ -26,16 +18,7 @@ export default function HymnSearchInput({ value, onChange }) {
     setQuery(value.title || '');
   }, [value.title]);
 
-  const fuse = useMemo(
-    () => new Fuse(hymns, { keys: ['title'], threshold: 0.3, ignoreLocation: true }),
-    [hymns]
-  );
-
-  const hymnByNumber = useMemo(() => {
-    const map = new Map();
-    for (const h of hymns) map.set(h.number, h);
-    return map;
-  }, [hymns]);
+  const matcher = useMemo(() => createMatcher(hymns), [hymns]);
 
   // Close on outside click.
   useEffect(() => {
@@ -59,7 +42,7 @@ export default function HymnSearchInput({ value, onChange }) {
         setOpen(false);
         return;
       }
-      const matches = fuse.search(next, { limit: 8 }).map((m) => m.item);
+      const matches = matcher.search(next, 8);
       setResults(matches);
       setOpen(matches.length > 0);
     }, 150);
@@ -72,7 +55,7 @@ export default function HymnSearchInput({ value, onChange }) {
     // Auto-fill the title from the catalogue when the number resolves to a
     // known hymn. If the number is empty or unknown, leave the title alone
     // so a manually typed title is not clobbered.
-    const match = validNum != null ? hymnByNumber.get(validNum) : null;
+    const match = validNum != null ? matcher.byNumber(validNum) : null;
     if (match) {
       onChange({ ...value, number: validNum, title: match.title });
     } else {
