@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 // `// @vitest-environment happy-dom` on its first line.
 export default defineConfig({
   plugins: [react()],
+  define: { __PREFILL__: false },
   test: {
     environment: 'node',
     include: ['test/**/*.test.{js,jsx}'],

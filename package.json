@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:cf": "vite build --mode cf",
+    "dev:cf": "vite --mode cf",
     "preview": "vite preview",
     "scrape": "node scripts/scrape-hymns.js",
     "test": "vitest run",
