@@ -102,11 +102,15 @@ The workflow deploys on every push to main, after the tests and the privacy chec
 
 ### Live checks
 
-Do these after the first deploy and tick them off. Use a private window, signed out, unless it says otherwise.
+On 11 December 2026, the [private app](https://brandongreen.app/order-of-service-generator/) went live from the feature branch through Wrangler. A separate owner-only Allow policy inherits the application's one-month session and uses One-time PIN. The SSH policy is unchanged.
 
-- [ ] The app page, a file such as a script under `/order-of-service-generator/assets/`, a deep path and `/order-of-service-generator/api/ping` each lead to the Access login (none shows the app or any data).
-- [ ] `/order-of-service-generatorX` and `/order-of-service-generator-old` show a not-found, not the app.
-- [ ] The address `order-of-service.<something>.workers.dev` does not exist, and no preview address exists.
+The first sign-in returned 403 because the browser came back from the Access domain. The [Worker](../worker/index.js) now allows a cross-site top-level GET of the app page to reach JWT validation. The [regression tests](../test/worker/paths.test.js) cover the return from Access, a missing token, and refusal of cross-site API, asset, iframe and POST requests.
+
+Chrome loaded the signed-in form and downloaded a one-page landscape A4 PDF with two copies at desktop width and at 390 px. The console showed no CSP errors. A physical phone, live response headers and session expiry still need separate checks. The local Worker tests checked the headers. Email intake remains in sample mode pending forwarded messages.
+
+- [x] Signed out, the bare path, app page, built script, deep path, hymn list, ping and email endpoints all returned 302 to the same Access application.
+- [ ] `/order-of-service-generatorX` and `/order-of-service-generator-old` should return 404. Both returned 522 from the placeholder origin outside the two Worker routes. Neither served the app or any data.
+- [x] Cloudflare reports the Worker's `workers.dev` subdomain and preview URLs disabled.
 - [ ] Signed in, the app loads and `curl -I https://brandongreen.app/order-of-service-generator/` with your sign-in cookie, or the browser's Network tab, shows `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`.
 - [ ] Signed in on the phone and on the PC: fill in a service, press Generate PDF, and the PDF downloads. Open the browser console (PC) and confirm there are no Content Security Policy errors. If the PDF fails with a "worker-src" or "script-src" error, tell the agent; the policy needs one more allowance.
 - [ ] After the session ends (or after clearing cookies), the app reports being signed out instead of showing an error.
@@ -120,4 +124,4 @@ After `npx wrangler login` on the PC, these read the Worker's storage without op
 - List genuine mail once verified mode is on: `npx wrangler kv key list --binding MAIL --remote --prefix mail:`
 - Watch the Worker's log lines live (rejection reasons, spike header summaries): `npx wrangler tail`
 
-Log lines never contain the secret address or any address's local part.
+Treat sample logs and KV metadata as private. The [sample handler](../worker/index.js) records the full From address. Keep those records out of the public repository.
