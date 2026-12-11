@@ -3,10 +3,9 @@
 import { verifyAccess } from './access.js';
 import { PREFIX, classifyPath, jsonResponse, withSecurityHeaders } from './routing.js';
 import { handleApi } from './api.js';
-import { handleVerifiedEmail } from './intake.js';
-import { splitHeaderBlock, parseHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
+import { handleVerifiedEmail, GOOGLE_CONFIRM } from './intake.js';
+import { parseRawHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
 
-const GOOGLE_CONFIRM = 'forwarding-noreply@google.com';
 const TTL = 604800;
 
 const trunc = (s, n = 200) => (typeof s === 'string' ? s.slice(0, n) : null);
@@ -23,7 +22,7 @@ const domainOf = (addr) => (typeof addr === 'string' && addr.includes('@') ? add
  * Order: path guard, cross-site refusal, sign-in check, API, assets.
  */
 export function createFetchHandler({ verify = verifyAccess } = {}) {
-  return async function fetch(request, env, ctx) {
+  return async function fetch(request, env) {
     const url = new URL(request.url);
     const cls = classifyPath(url.pathname);
     if (cls.kind === 'reject') return jsonResponse({ error: 'not_found' }, 404);
@@ -44,15 +43,14 @@ export function createFetchHandler({ verify = verifyAccess } = {}) {
   };
 }
 
-async function spikeEmail(message, env, ctx) {
+async function spikeEmail(message, env) {
     try {
       if (String(message.to).toLowerCase() !== String(env.INBOUND_ADDRESS).toLowerCase()) {
         message.setReject('Unknown address');
         return;
       }
       const bytes = await new Response(message.raw).arrayBuffer();
-      const headerText = splitHeaderBlock(new TextDecoder('latin1').decode(new Uint8Array(bytes.slice(0, 65536))));
-      const headers = parseHeaders(headerText);
+      const headers = parseRawHeaders(bytes);
       const from = parseFromHeader(headers);
       const address = from.ok ? from.address : null;
 
@@ -91,8 +89,9 @@ async function spikeEmail(message, env, ctx) {
 
 export default {
   fetch: createFetchHandler(),
-  async email(message, env, ctx) {
-    if (env.INTAKE_MODE === 'verified') return handleVerifiedEmail(message, env, ctx);
-    return spikeEmail(message, env, ctx);
+  async email(message, env) {
+    // Fail safe: only the exact value 'spike' stores raw mail; a missing or mistyped value runs the trust rule.
+    if (env.INTAKE_MODE === 'spike') return spikeEmail(message, env);
+    return handleVerifiedEmail(message, env);
   },
 };

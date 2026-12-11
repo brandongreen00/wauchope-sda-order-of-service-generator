@@ -24,6 +24,12 @@ export function parseHeaders(headerText) {
   return headers;
 }
 
+/** Headers of a raw message: only the first 64 KiB is decoded (as latin1), then split and parsed. */
+export function parseRawHeaders(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return parseHeaders(splitHeaderBlock(new TextDecoder('latin1').decode(view.subarray(0, 65536))));
+}
+
 /** Remove RFC 5322 comments (nested parens, quoted strings respected). */
 function stripComments(s) {
   let out = '';

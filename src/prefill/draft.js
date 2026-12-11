@@ -11,8 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // flag text, which can quote an email) and dismissals. Never raw email text.
 
 export const DRAFT_PREFIX = 'oos-draft:';
-export const DRAFT_MAX_AGE_MS = 14 * 86400000;
-export const SAVE_DELAY_MS = 500;
+const DRAFT_MAX_AGE_MS = 14 * 86400000;
+const SAVE_DELAY_MS = 500;
 
 const SLOTS = ['postOffering', 'beforeSermon', 'closing'];
 const PEOPLE = ['av', 'pianist', 'songTeam'];
@@ -30,7 +30,7 @@ const KIND_TEXT = {
 
 // --- path helpers ---
 
-export function getPath(obj, path) {
+function getPath(obj, path) {
   let cur = obj;
   for (const k of path.split('.')) {
     if (cur == null) return undefined;
@@ -39,7 +39,7 @@ export function getPath(obj, path) {
   return cur;
 }
 
-export function setPath(obj, path, value) {
+function setPath(obj, path, value) {
   const [head, ...rest] = path.split('.');
   const base = obj ?? {};
   return { ...base, [head]: rest.length ? setPath(base[head], rest.join('.'), value) : value };
@@ -101,7 +101,7 @@ export function merge({ form, prefilled = {}, dismissed = {} }, incoming) {
           nextPrefilled[u.path] = { ...u.value };
         }
       } else if (!sameSlot(was, u.value) && !sameSlot(cur, u.value)) {
-        suggestions.push({ path: u.path, value: { ...u.value } });
+        suggestions.push({ path: u.path, value: { ...u.value }, flags: cleanFlags(incoming?.flags?.[u.path]) });
       }
       continue;
     }
@@ -114,19 +114,26 @@ export function merge({ form, prefilled = {}, dismissed = {} }, incoming) {
         nextPrefilled[u.path] = u.value;
       }
     } else if (!sameValue(was, u.value) && !sameValue(cur, u.value)) {
-      suggestions.push({ path: u.path, value: u.value });
+      suggestions.push({ path: u.path, value: u.value, flags: cleanFlags(incoming?.flags?.[u.path]) });
     }
   }
 
   const flags = {};
   for (const [path, list] of Object.entries(incoming?.flags ?? {})) {
-    if (dismissed[path] || !list?.length) continue;
+    if (isDismissed(dismissed, nextForm, path) || !list?.length) continue;
+    if (suggestions.some((sg) => sg.path === path)) continue; // these flags describe the suggested value, not the current one
     if (!flagApplies(nextForm, nextPrefilled, path)) continue;
-    flags[path] = list.map((f) => ({ kind: f.kind, text: f.text }));
+    flags[path] = cleanFlags(list);
   }
 
   return { form: nextForm, prefilled: nextPrefilled, flags, suggestions };
 }
+
+const cleanFlags = (list) => (list ?? []).map((f) => ({ kind: f.kind, text: f.text }));
+
+// A dismissal is tied to the value it was made on (path + value snapshot), so a new value's flag is not pre-dismissed.
+// Older drafts stored `true`, which matches no value: the flag shows once more.
+const isDismissed = (dismissed, form, path) => dismissed?.[path] === JSON.stringify(snapshot(form, path));
 
 function flagApplies(form, prefilled, path) {
   if (path === 'hymns') return true;
@@ -150,7 +157,7 @@ function storage() {
   }
 }
 
-export const draftKey = (build, sabbathIso) => `${DRAFT_PREFIX}${build}:${sabbathIso}`;
+const draftKey = (build, sabbathIso) => `${DRAFT_PREFIX}${build}:${sabbathIso}`;
 
 function deepFill(base, saved) {
   if (Array.isArray(base)) return Array.isArray(saved) ? saved : base;
@@ -240,11 +247,14 @@ export function usePrefillDraft({ build, sabbathIso, initialState, now = () => D
     const restored = readDraft(key, initial, t);
     return restored ?? { form: initial, prefilled: {}, dismissed: {}, flagsRaw: {}, suggestions: [], savedAt: null };
   });
-  const [restoredAt] = useState(() => state.savedAt);
+  const [restoredAt, setRestoredAt] = useState(() => state.savedAt);
   const first = useRef(state); // the state nothing has changed from: never saved
   const latest = useRef(state);
   latest.current = state;
   const timer = useRef(null);
+  // Callers usually pass an inline `now`; keep the latest in a ref so it never re-arms the save timer or listeners.
+  const nowRef = useRef(now);
+  nowRef.current = now;
 
   const flush = useCallback(() => {
     clearTimeout(timer.current);
@@ -254,11 +264,11 @@ export function usePrefillDraft({ build, sabbathIso, initialState, now = () => D
     const s = storage();
     if (!s) return;
     try {
-      s.setItem(key, serialise(st, now()));
+      s.setItem(key, serialise(st, nowRef.current()));
     } catch {
       // storage full or blocked: the draft is a convenience only
     }
-  }, [key, now]);
+  }, [key]);
 
   useEffect(() => {
     if (state === first.current) return undefined;
@@ -304,14 +314,25 @@ export function usePrefillDraft({ build, sabbathIso, initialState, now = () => D
       if (!sug) return st;
       let form = st.form;
       if (path.startsWith('hymns.')) {
+        // A different hymn invalidates the old key and modulation, which belonged to the old hymn.
+        const changed = !sameValue(slotOf(form, path.split('.')[1]).number, sug.value.number);
         form = setPath(form, `${path}.number`, sug.value.number);
         form = setPath(form, `${path}.title`, sug.value.title);
+        if (changed) {
+          form = setPath(form, `${path}.key`, '');
+          form = setPath(form, `${path}.modulation`, null);
+        }
       } else {
         form = setPath(form, path, sug.value);
       }
+      // The new value brings its own flags (the old value's flags no longer apply).
+      const flagsRaw = { ...st.flagsRaw };
+      delete flagsRaw[path];
+      if (sug.flags?.length) flagsRaw[path] = { at: JSON.stringify(snapshot(form, path)), list: sug.flags };
       return {
         ...st,
         form,
+        flagsRaw,
         prefilled: { ...st.prefilled, [path]: sug.value },
         suggestions: st.suggestions.filter((s) => s.path !== path),
       };
@@ -319,7 +340,7 @@ export function usePrefillDraft({ build, sabbathIso, initialState, now = () => D
   }, []);
 
   const dismissFlag = useCallback((path) => {
-    setState((st) => ({ ...st, dismissed: { ...st.dismissed, [path]: true } }));
+    setState((st) => ({ ...st, dismissed: { ...st.dismissed, [path]: JSON.stringify(snapshot(st.form, path)) } }));
   }, []);
 
   const clearDraft = useCallback(() => {
@@ -332,6 +353,7 @@ export function usePrefillDraft({ build, sabbathIso, initialState, now = () => D
     }
     const fresh = { form: initial, prefilled: {}, dismissed: {}, flagsRaw: {}, suggestions: [], savedAt: null };
     first.current = fresh;
+    setRestoredAt(null);
     setState(fresh);
   }, [key, initial]);
 
@@ -339,7 +361,7 @@ export function usePrefillDraft({ build, sabbathIso, initialState, now = () => D
   const flags = useMemo(() => {
     const out = {};
     for (const [path, f] of Object.entries(state.flagsRaw)) {
-      if (state.dismissed[path]) continue;
+      if (isDismissed(state.dismissed, state.form, path)) continue;
       if (JSON.stringify(snapshot(state.form, path)) === f.at) out[path] = f.list;
     }
     return out;

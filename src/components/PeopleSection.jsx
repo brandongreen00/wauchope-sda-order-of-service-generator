@@ -8,7 +8,7 @@ const FIELDS = [
 
 export default function PeopleSection({ value, onChange, fx }) {
   function update(key, val) {
-    onChange({ ...value, [key]: val });
+    onChange((prev) => ({ ...prev, [key]: val }));
   }
   return (
     <div className="section">

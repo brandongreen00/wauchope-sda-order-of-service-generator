@@ -31,7 +31,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('spike email handler', () => {
   it('rejects the wrong recipient, stores nothing, logs no recipient', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const env = { INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
+    const env = { INTAKE_MODE: 'spike', INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
     const msg = makeMessage(fixture('rejected/wrong-recipient.eml'), { to: 'someone-else@example.org' });
     await worker.email(msg, env, {});
     expect(msg.setReject).toHaveBeenCalledWith('Unknown address');
@@ -41,7 +41,7 @@ describe('spike email handler', () => {
 
   it('matches the recipient case-insensitively', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const env = { INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
+    const env = { INTAKE_MODE: 'spike', INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
     const msg = makeMessage(fixture('bulletins/2026-12-12.eml'), { to: INBOUND.toUpperCase() });
     await worker.email(msg, env, {});
     expect(msg.setReject).not.toHaveBeenCalled();
@@ -50,7 +50,7 @@ describe('spike email handler', () => {
 
   it('stores a bulletin under spike: with TTL and metadata, logs one line', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const env = { INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
+    const env = { INTAKE_MODE: 'spike', INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
     const bytes = fixture('bulletins/2026-12-12.eml');
     const msg = makeMessage(bytes);
     await worker.email(msg, env, {});
@@ -75,7 +75,7 @@ describe('spike email handler', () => {
 
   it('never logs or stores the Gmail forwarding envelope, which encodes the secret address', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const env = { INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
+    const env = { INTAKE_MODE: 'spike', INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
     const srs = 'owner+caf_=secret-abc123=example.org@gmail.example.com';
     const raw = `Authentication-Results: mx.cloudflare.net; dkim=pass header.d=church.example.org; spf=pass smtp.mailfrom=${srs}; dmarc=pass header.from=church.example.org\r\nFrom: Pastor <pastor@church.example.org>\r\nSubject: Worship\r\n\r\nbody\r\n`;
     const msg = makeMessage(raw, { from: srs });
@@ -89,7 +89,7 @@ describe('spike email handler', () => {
 
   it('forwards a Google confirmation to the owner and stores nothing', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const env = { INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
+    const env = { INTAKE_MODE: 'spike', INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv() };
     const raw = 'Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com\r\nFrom: Gmail Team <forwarding-noreply@google.com>\r\nSubject: Confirm\r\n\r\nbody\r\n';
     const msg = makeMessage(raw, { from: 'forwarding-noreply@google.com' });
     await worker.email(msg, env, {});
@@ -100,7 +100,7 @@ describe('spike email handler', () => {
 
   it('throws when KV put fails so delivery is reported as failed', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const env = { INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv(true) };
+    const env = { INTAKE_MODE: 'spike', INBOUND_ADDRESS: INBOUND, OWNER_ADDRESS: OWNER, MAIL: makeKv(true) };
     const msg = makeMessage(fixture('bulletins/2026-12-12.eml'));
     await expect(worker.email(msg, env, {})).rejects.toThrow('kv down');
   });

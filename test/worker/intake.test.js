@@ -230,8 +230,20 @@ describe('classifyMessage (pure)', () => {
   });
 });
 
+describe('intake mode fails safe', () => {
+  it.each([[undefined], ['Verified'], ['spik'], ['']])('INTAKE_MODE %j runs the trust rule, never the spike', async (mode) => {
+    log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const env = { ...baseEnv(), MAIL: makeKv() };
+    if (mode === undefined) delete env.INTAKE_MODE;
+    else env.INTAKE_MODE = mode;
+    await worker.email(makeMessage(mail('dkim=pass header.d=other.example.org', 'stranger@other.example.org')), env, {});
+    expect([...env.MAIL.store.keys()]).toEqual([]);
+    expect(log.mock.calls.map((c) => c[0]).join('')).toContain('"kind":"rejected"');
+  });
+});
+
 describe('spike mode is unchanged', () => {
-  it('stores under spike: when INTAKE_MODE is not verified', async () => {
+  it('stores under spike: only when INTAKE_MODE is exactly spike', async () => {
     log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const env = { ...baseEnv(), INTAKE_MODE: 'spike', MAIL: makeKv() };
     await worker.email(makeMessage(fixture('bulletins/2026-12-12.eml')), env, {});

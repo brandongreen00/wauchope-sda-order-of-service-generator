@@ -3,7 +3,7 @@ export const PREFIX = '/order-of-service-generator';
 
 // 'wasm-unsafe-eval': yoga-layout (used by @react-pdf for layout) instantiates an embedded WebAssembly module.
 // No worker-src: react-pdf's only Worker code is fflate's unused async helper; add "; worker-src 'self' blob:" if a live check shows otherwise.
-export const CSP = [
+const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "connect-src 'self'",

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react';
 
 const loadPrefill = vi.fn();
-vi.mock('../../src/prefill/run.js', () => ({ loadPrefill: (...a) => loadPrefill(...a) }));
+vi.mock('../../src/prefill/client.js', () => ({ loadPrefill: (...a) => loadPrefill(...a) }));
 vi.mock('@react-pdf/renderer', () => ({ pdf: vi.fn() }));
 vi.mock('../../src/pdf/OrderOfServicePDF.jsx', () => ({ default: () => null }));
 
@@ -251,5 +251,46 @@ describe('clear saved draft', () => {
     expect(screen.getByLabelText('Pianist')).toHaveValue('');
     expect(Object.keys(localStorage).some((k) => k.startsWith(DRAFT_PREFIX))).toBe(false);
     expect(generate()).toBeEnabled();
+  });
+});
+
+describe('restored note and cancelling', () => {
+  it('the "Restored your saved form" note disappears after Clear', async () => {
+    const { emptyState } = await import('../../src/data/emptyState.js');
+    const { comingSabbath } = await import('../../src/prefill/sabbath.js');
+    const form = emptyState();
+    form.people.av = 'Typed Tom';
+    localStorage.setItem(`${DRAFT_PREFIX}cf:${comingSabbath().iso}`, JSON.stringify({ v: 1, savedAt: Date.now() - 1000, form, prefilled: {}, dismissed: {}, flags: {} }));
+    await renderApp(ok(prefill({ values: {} })));
+    expect(live().textContent).toMatch(/Restored your saved form/);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear saved draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(loadPrefill).toHaveBeenCalledTimes(2));
+    expect(live().textContent).not.toMatch(/Restored your saved form/);
+  });
+
+  it('leaving aborts the load in flight and applies nothing from it', async () => {
+    let resolve;
+    loadPrefill.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const view = render(<App />);
+    await waitFor(() => expect(loadPrefill).toHaveBeenCalled());
+    const { signal } = loadPrefill.mock.calls[0][0];
+    expect(signal.aborted).toBe(false);
+    view.unmount();
+    expect(signal.aborted).toBe(true);
+    resolve(ok(prefill()));
+    await Promise.resolve();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('Retry aborts the earlier load and ignores an aborted result', async () => {
+    loadPrefill.mockResolvedValueOnce({ status: 'network' });
+    render(<App />);
+    await waitFor(() => expect(toggle().textContent).toContain("Couldn't reach the server"));
+    loadPrefill.mockResolvedValueOnce({ status: 'aborted' });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(loadPrefill).toHaveBeenCalledTimes(2));
+    expect(toggle().textContent).toContain('Checking emails');
+    expect(loadPrefill.mock.calls[0][0].signal.aborted).toBe(true);
   });
 });

@@ -35,7 +35,7 @@ export const flagId = (path) => `flag-${path.replace(/\./g, '-')}`;
 const flagsFor = (fx, path) => fx?.flags?.[path] ?? [];
 const suggestionFor = (fx, path) => (fx?.suggestions ?? []).find((s) => s.path === path);
 
-export const hasNote = (fx, path) => flagsFor(fx, path).length > 0 || !!suggestionFor(fx, path);
+const hasNote = (fx, path) => flagsFor(fx, path).length > 0 || !!suggestionFor(fx, path);
 
 /** aria-describedby value for the field at `path`, or undefined when it has no note. */
 export const describedBy = (fx, path) => (hasNote(fx, path) ? flagId(path) : undefined);

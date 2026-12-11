@@ -17,7 +17,6 @@ export default function App() {
   // Status, notices and sources for the summary UI.
   const [prefillInfo, setPrefillInfo] = useState({ status: __PREFILL__ ? 'loading' : 'off', notices: [], sources: null });
   const [loadTick, setLoadTick] = useState(0);
-  const [cleared, setCleared] = useState(false);
   const [highlight, setHighlight] = useState(() => new Set());
   const seen = useRef(null);
   const highlightTimer = useRef(null);
@@ -25,10 +24,11 @@ export default function App() {
   useEffect(() => {
     if (!__PREFILL__) return undefined;
     let cancelled = false;
-    import('./prefill/run.js')
-      .then((m) => m.loadPrefill({ base: import.meta.env.BASE_URL, now: new Date() }))
+    const controller = new AbortController();
+    import('./prefill/client.js')
+      .then((m) => m.loadPrefill({ base: import.meta.env.BASE_URL, now: new Date(), signal: controller.signal }))
       .then((result) => {
-        if (cancelled) return;
+        if (cancelled || result.status === 'aborted') return;
         if (result.prefill) applyPrefill(result.prefill);
         setPrefillInfo({
           status: result.status,
@@ -42,6 +42,7 @@ export default function App() {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [applyPrefill, loadTick]);
 
@@ -106,7 +107,7 @@ export default function App() {
         suggestions={draft.suggestions}
         prefill={prefillInfo}
         highlight={highlight}
-        restoredAt={cleared ? null : draft.restoredAt}
+        restoredAt={draft.restoredAt}
         appPath={import.meta.env.BASE_URL}
         onRetry={retry}
         onClearDraft={handleClearDraft}

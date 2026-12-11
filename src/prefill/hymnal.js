@@ -4,13 +4,13 @@ import Fuse from 'fuse.js';
 // matcher over it. The matcher takes the catalogue as a parameter so tests and
 // the Worker can pass the JSON directly.
 
-export const HYMN_MIN = 1;
-export const HYMN_MAX = 695;
+const HYMN_MIN = 1;
+const HYMN_MAX = 695;
 
 // Fuse threshold for the title box (unchanged from before) and a stricter one
 // for filling a slot from an email, where a wrong fill is worse than a miss.
-export const SEARCH_THRESHOLD = 0.3;
-export const MATCH_THRESHOLD = 0.25;
+const SEARCH_THRESHOLD = 0.3;
+const MATCH_THRESHOLD = 0.25;
 
 let hymnalPromise = null;
 export function loadHymnal(fetchImpl = fetch, base = import.meta.env.BASE_URL) {
@@ -27,7 +27,7 @@ export function loadHymnal(fetchImpl = fetch, base = import.meta.env.BASE_URL) {
 
 // Case, punctuation, apostrophes ("I'll" and "I’ll" alike), "Oh" for "O" and a
 // leading "The"/"A" do not count as differences.
-export function normaliseTitle(s) {
+function normaliseTitle(s) {
   const words = String(s ?? '')
     .toLowerCase()
     .replace(/['\u2018\u2019`]/g, '')

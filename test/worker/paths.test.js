@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { generateKeyPair, SignJWT, exportJWK } from 'jose';
 import { createFetchHandler } from '../../worker/index.js';
 import worker from '../../worker/index.js';
 
@@ -89,5 +90,53 @@ describe('routes', () => {
   it('keeps the email handler on the default export', () => {
     expect(typeof worker.email).toBe('function');
     expect(typeof worker.fetch).toBe('function');
+  });
+});
+
+describe('the real default export, with real sign-in checking', () => {
+  const TEAM = 'https://e2e-team.cloudflareaccess.com';
+  const AUD = 'e2e-aud';
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function setup() {
+    const { privateKey, publicKey } = await generateKeyPair('RS256');
+    const jwk = { ...(await exportJWK(publicKey)), kid: 'e2e', alg: 'RS256', use: 'sig' };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'Content-Type': 'application/json' } })));
+    const token = await new SignJWT({ email: 'owner@example.org' })
+      .setProtectedHeader({ alg: 'RS256', kid: 'e2e' }).setIssuer(TEAM).setAudience(AUD).setIssuedAt().setExpirationTime('10m').sign(privateKey);
+    const ASSETS = { fetch: vi.fn(async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })) };
+    const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ALLOWED_EMAILS: 'owner@example.org', ASSETS };
+    const get = (path, headers = {}) => worker.fetch(new Request(`https://brandongreen.app${path}`, { headers }), env);
+    return { token, get, ASSETS };
+  }
+
+  it('a valid token reaches the API and the assets', async () => {
+    const { token, get, ASSETS } = await setup();
+    const ping = await get(`${P}/api/ping`, { 'Cf-Access-Jwt-Assertion': token });
+    expect(ping.status).toBe(200);
+    expect(await ping.json()).toEqual({ ok: true });
+    const asset = await get(`${P}/assets/index-abc.js`, { 'Cf-Access-Jwt-Assertion': token });
+    expect(asset.status).toBe(200);
+    expect(ASSETS.fetch).toHaveBeenCalledTimes(1);
+    expectSecurityHeaders(asset);
+  });
+
+  it('no token is a 401 JSON on the API and on assets, and no asset is read', async () => {
+    const { get, ASSETS } = await setup();
+    for (const path of [`${P}/api/ping`, `${P}/assets/index-abc.js`]) {
+      const res = await get(path);
+      expect(res.status).toBe(401);
+      expect(res.headers.get('Content-Type')).toContain('application/json');
+      expect(await res.json()).toEqual({ error: 'signed_out' });
+    }
+    expect(ASSETS.fetch).not.toHaveBeenCalled();
+  });
+
+  it('a token for another audience is a 401', async () => {
+    const { get } = await setup();
+    const { privateKey } = await generateKeyPair('RS256');
+    const forged = await new SignJWT({ email: 'owner@example.org' })
+      .setProtectedHeader({ alg: 'RS256', kid: 'e2e' }).setIssuer(TEAM).setAudience(AUD).setIssuedAt().setExpirationTime('10m').sign(privateKey);
+    expect((await get(`${P}/api/ping`, { 'Cf-Access-Jwt-Assertion': forged })).status).toBe(401);
   });
 });

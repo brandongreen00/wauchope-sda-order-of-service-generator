@@ -3,7 +3,7 @@ import FieldFlag, { describedBy, withHighlight } from './FieldFlag.jsx';
 
 export default function HymnsSection({ value, onChange, fx }) {
   function update(slot, next) {
-    onChange({ ...value, [slot]: next });
+    onChange((prev) => ({ ...prev, [slot]: typeof next === 'function' ? next(prev[slot]) : next }));
   }
   function slotProps(slot) {
     const path = `hymns.${slot}`;

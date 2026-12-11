@@ -5,7 +5,7 @@ export default function SongRow({ label, value, onChange, onRemove, hideSearch =
   const modulationEnabled = value.modulation !== null && value.modulation !== undefined;
 
   function update(patch) {
-    onChange({ ...value, ...patch });
+    onChange((prev) => ({ ...prev, ...patch })); // an updater: the parent applies it to the latest song
   }
 
   function toggleModulation(e) {

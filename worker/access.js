@@ -15,7 +15,7 @@ export function getRemoteKeySet(teamDomain) {
   return set;
 }
 
-export function parseAllowedEmails(value) {
+function parseAllowedEmails(value) {
   return String(value ?? '')
     .split(',')
     .map((s) => s.trim().toLowerCase())

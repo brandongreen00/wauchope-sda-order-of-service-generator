@@ -39,12 +39,22 @@ describe('merge', () => {
     expect(r.prefilled['people.av']).toBeUndefined();
   });
 
-  it('leaves the filled hymn and adds an Apply suggestion after a correction; Apply keeps a typed key', () => {
+  it('leaves the filled hymn and adds an Apply suggestion after a correction; the suggestion carries the incoming flags', () => {
     const first = merge(start(), incoming());
     const typed = { ...first.form, hymns: { ...first.form.hymns, closing: { ...first.form.hymns.closing, key: 'Eb' } } };
     const r = merge({ form: typed, prefilled: first.prefilled, dismissed: {} }, incoming({ values: { 'hymns.closing.number': 400, 'hymns.closing.title': 'Other' } }));
     expect(r.form.hymns.closing).toMatchObject({ number: 305, title: 'Trust and Obey', key: 'Eb' });
-    expect(r.suggestions).toEqual([{ path: 'hymns.closing', value: { number: 400, title: 'Other' } }]);
+    expect(r.suggestions).toEqual([{ path: 'hymns.closing', value: { number: 400, title: 'Other' }, flags: [] }]);
+  });
+
+  it('a suggestion carries the incoming flags for its path', () => {
+    const first = merge(start(), incoming());
+    const r = merge(
+      { form: first.form, prefilled: first.prefilled, dismissed: {} },
+      incoming({ values: { 'hymns.closing.number': 400, 'hymns.closing.title': 'Other' }, flags: { 'hymns.closing': [{ kind: 'uncertain', text: 'Check' }] } }),
+    );
+    expect(r.suggestions[0].flags).toEqual([{ kind: 'uncertain', text: 'Check' }]);
+    expect(r.flags['hymns.closing']).toBeUndefined();
   });
 
   it('keeps a field the owner cleared after prefill empty', () => {

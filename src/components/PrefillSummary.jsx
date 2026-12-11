@@ -5,7 +5,7 @@ import { FIELD_LABELS, isCheckFlag, suggestionText } from './FieldFlag.jsx';
 // Everything that came from an email (subjects, source lines, flag text) is
 // rendered only as React text: never in href, src, style, id or key.
 
-export const SETUP_URL =
+const SETUP_URL =
   'https://github.com/brandongreen00/wauchope-sda-order-of-service-generator/blob/main/docs/cloudflare-setup.md';
 
 const TZ = 'Australia/Sydney';

@@ -3,14 +3,19 @@ import { createMatcher, loadHymnal } from './hymnal.js';
 import { assemblePrefill } from './assemble.js';
 
 // Reads the saved emails from the Worker API and turns them into a prefill.
-// Only reachable through the dynamic import in run.js (Cloudflare build).
+// Only reachable through the dynamic import in App.jsx (Cloudflare build).
 // Every request is same-origin and never follows a redirect: an expired Access
 // session answers with a redirect to the login page, which counts as signed out.
+// Every request has a deadline; a timeout counts as a network failure (Retry).
+// An external AbortSignal cancels everything in flight and nothing is applied.
 
 const USEFUL_KINDS = new Set(['bulletin', 'pastor', 'forward']);
-export const MAX_EMAILS = 12;
+const MAX_EMAILS = 12;
+export const REQUEST_TIMEOUT_MS = 15000;
 
 class SignedOut extends Error {}
+class TimedOut extends Error {}
+class Aborted extends Error {}
 
 const isJson = (r) => /json/i.test(r.headers?.get?.('content-type') ?? '');
 
@@ -20,24 +25,74 @@ function checkAuth(r) {
   }
 }
 
-async function getJson(fetchImpl, url) {
-  const r = await fetchImpl(url, { redirect: 'manual', credentials: 'same-origin' });
-  checkAuth(r);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  if (!isJson(r)) throw new SignedOut(); // a login page served with 200
-  try {
-    return await r.json();
-  } catch {
-    throw new SignedOut();
-  }
+/**
+ * Runs fn(signal) with a deadline and an outer cancel. The inner signal is aborted on either, and the
+ * returned promise rejects even if fn ignores the signal (so a stuck request cannot hang the load).
+ */
+function timed(outer, ms, fn) {
+  return new Promise((resolve, reject) => {
+    if (outer?.aborted) {
+      reject(new Aborted());
+      return;
+    }
+    const ctl = new AbortController();
+    let timer;
+    const onOuter = () => fail(new Aborted());
+    const cleanup = () => {
+      clearTimeout(timer);
+      outer?.removeEventListener?.('abort', onOuter);
+    };
+    const fail = (err) => {
+      cleanup();
+      ctl.abort();
+      reject(err);
+    };
+    timer = setTimeout(() => fail(new TimedOut('timeout')), ms);
+    outer?.addEventListener?.('abort', onOuter, { once: true });
+    Promise.resolve()
+      .then(() => fn(ctl.signal))
+      .then(
+        (v) => {
+          cleanup();
+          resolve(v);
+        },
+        (e) => {
+          cleanup();
+          reject(outer?.aborted ? new Aborted() : e);
+        },
+      );
+  });
 }
 
-export async function loadPrefill({ base = '/', now = new Date(), fetchImpl = (...a) => fetch(...a) } = {}) {
+const sameOrigin = (signal) => ({ redirect: 'manual', credentials: 'same-origin', signal });
+
+function getJson(fetchImpl, url, outer, ms) {
+  return timed(outer, ms, async (signal) => {
+    const r = await fetchImpl(url, sameOrigin(signal));
+    checkAuth(r);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!isJson(r)) throw new SignedOut(); // a login page served with 200
+    try {
+      return await r.json();
+    } catch {
+      throw new SignedOut();
+    }
+  });
+}
+
+export async function loadPrefill({
+  base = '/',
+  now = new Date(),
+  fetchImpl = (...a) => fetch(...a),
+  signal,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+} = {}) {
   let list;
   try {
-    await getJson(fetchImpl, `${base}api/ping`);
-    list = await getJson(fetchImpl, `${base}api/emails`);
+    await getJson(fetchImpl, `${base}api/ping`, signal, timeoutMs);
+    list = await getJson(fetchImpl, `${base}api/emails`, signal, timeoutMs);
   } catch (err) {
+    if (err instanceof Aborted) return { status: 'aborted' };
     if (err instanceof SignedOut) return { status: 'signedOut' };
     return { status: 'network', error: err };
   }
@@ -50,8 +105,10 @@ export async function loadPrefill({ base = '/', now = new Date(), fetchImpl = (.
   let matcher;
   let failed = false;
   try {
-    matcher = createMatcher(await loadHymnal(fetchImpl, base));
-  } catch {
+    // The hymnal promise is cached across loads; an abort or timeout makes it fail and clears the cache.
+    matcher = createMatcher(await timed(signal, timeoutMs, (s) => loadHymnal((url, init) => fetchImpl(url, { ...init, signal: s }), base)));
+  } catch (err) {
+    if (err instanceof Aborted) return { status: 'aborted' };
     matcher = createMatcher([]);
     failed = true;
   }
@@ -61,19 +118,22 @@ export async function loadPrefill({ base = '/', now = new Date(), fetchImpl = (.
     const results = await Promise.all(
       emails.map(async (e) => {
         try {
-          const r = await fetchImpl(`${base}api/emails/${encodeURIComponent(e.id)}`, { redirect: 'manual', credentials: 'same-origin' });
-          checkAuth(r);
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          const raw = new Uint8Array(await r.arrayBuffer());
-          let parsed;
-          try {
-            parsed = await parseEmail(raw);
-          } catch (err) {
-            parsed = { error: String(err?.message ?? err) };
-          }
-          return { id: e.id, kind: e.kind, receivedAt: e.receivedAt, parsed };
+          return await timed(signal, timeoutMs, async (s) => {
+            const r = await fetchImpl(`${base}api/emails/${encodeURIComponent(e.id)}`, sameOrigin(s));
+            checkAuth(r);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const raw = new Uint8Array(await r.arrayBuffer());
+            let parsed;
+            try {
+              parsed = await parseEmail(raw);
+            } catch (err) {
+              parsed = { error: String(err?.message ?? err) };
+            }
+            if (parsed?.error) failed = true;
+            return { id: e.id, kind: e.kind, receivedAt: e.receivedAt, parsed };
+          });
         } catch (err) {
-          if (err instanceof SignedOut) throw err;
+          if (err instanceof SignedOut || err instanceof Aborted) throw err;
           failed = true;
           return null;
         }
@@ -81,11 +141,18 @@ export async function loadPrefill({ base = '/', now = new Date(), fetchImpl = (.
     );
     for (const r of results) if (r) items.push(r);
   } catch (err) {
+    if (err instanceof Aborted) return { status: 'aborted' };
     if (err instanceof SignedOut) return { status: 'signedOut' };
     return { status: 'network', error: err };
   }
 
   const prefill = assemblePrefill({ items, now, matcher });
   if (!list?.emails?.length) return { status: 'empty', prefill };
+  if (emails.length > 0 && items.length === 0) {
+    // Emails are saved but none could be fetched: say so instead of "No emails received yet".
+    prefill.notices = prefill.notices.filter((n) => n.kind !== 'nothingSaved');
+    prefill.notices.push({ kind: 'unreadable', text: "Couldn't read any of the saved emails" });
+    return { status: 'partial', prefill };
+  }
   return { status: failed ? 'partial' : 'ok', prefill };
 }

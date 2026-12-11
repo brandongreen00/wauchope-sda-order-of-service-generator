@@ -12,13 +12,14 @@ function makeBlankSong() {
 
 export default function PraiseWorshipSection({ songs, kidsSong, onSongsChange, onKidsSongChange }) {
   function updateSong(id, next) {
-    onSongsChange(songs.map((s) => (s.id === id ? { ...next, id } : s)));
+    onSongsChange((prev) => prev.map((s) => (s.id === id ? { ...(typeof next === 'function' ? next(s) : next), id } : s)));
   }
   function removeSong(id) {
-    onSongsChange(songs.filter((s) => s.id !== id));
+    onSongsChange((prev) => prev.filter((s) => s.id !== id));
   }
   function addSong() {
-    onSongsChange([...songs, makeBlankSong()]);
+    const song = makeBlankSong();
+    onSongsChange((prev) => [...prev, song]);
   }
   return (
     <div className="section">

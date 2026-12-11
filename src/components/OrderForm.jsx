@@ -25,9 +25,11 @@ export default function OrderForm({
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const fx = { flags, suggestions, highlight, onApplySuggestion, onDismissFlag };
-  function updateDate(patch) {
-    setState({ ...state, date: { ...state.date, ...patch } });
-  }
+  // Every update is applied to the latest form (not the props captured at render), so typing while a
+  // prefill lands cannot put old values back. A section's onChange takes a value or an updater.
+  const patch = (key) => (next) =>
+    setState((prev) => ({ ...prev, [key]: typeof next === 'function' ? next(prev[key]) : next }));
+  const updateDate = (change) => patch('date')((date) => ({ ...date, ...change }));
   return (
     <>
     <PrefillBanners prefill={prefill} appPath={appPath} />
@@ -66,32 +68,32 @@ export default function OrderForm({
 
       <PeopleSection
         value={state.people}
-        onChange={(people) => setState({ ...state, people })}
+        onChange={patch('people')}
         fx={fx}
       />
 
       <ClassesSection
         value={state.classes}
-        onChange={(classes) => setState({ ...state, classes })}
+        onChange={patch('classes')}
         fx={fx}
       />
 
       <PraiseWorshipSection
         songs={state.praiseWorship}
         kidsSong={state.kidsSong}
-        onSongsChange={(praiseWorship) => setState({ ...state, praiseWorship })}
-        onKidsSongChange={(kidsSong) => setState({ ...state, kidsSong })}
+        onSongsChange={patch('praiseWorship')}
+        onKidsSongChange={patch('kidsSong')}
       />
 
       <HymnsSection
         value={state.hymns}
-        onChange={(hymns) => setState({ ...state, hymns })}
+        onChange={patch('hymns')}
         fx={fx}
       />
 
       <ChildrensStorySection
         value={state.childrensStory}
-        onChange={(childrensStory) => setState({ ...state, childrensStory })}
+        onChange={patch('childrensStory')}
         fx={fx}
       />
 

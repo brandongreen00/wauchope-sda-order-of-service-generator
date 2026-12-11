@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { generateKeyPair, SignJWT, exportJWK, createLocalJWKSet } from 'jose';
 import { verifyAccess, getRemoteKeySet } from '../../worker/access.js';
 
@@ -84,5 +84,26 @@ describe('remote key set cache', () => {
     const a = getRemoteKeySet('https://one.cloudflareaccess.com');
     expect(getRemoteKeySet('https://one.cloudflareaccess.com')).toBe(a);
     expect(getRemoteKeySet('https://two.cloudflareaccess.com')).not.toBe(a);
+  });
+});
+
+describe('remote key set with an unknown kid', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('refetches the key set at most once per cooldown, however many tokens arrive', async () => {
+    const team = 'https://unknown-kid.cloudflareaccess.com';
+    const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const e = { ...env, ACCESS_TEAM_DOMAIN: team };
+    const bad = await sign({ key: otherPair.privateKey, kid: 'not-in-the-set', iss: team });
+    for (let i = 0; i < 6; i++) {
+      const r = await verifyAccess(req(bad), e);
+      expect(r.ok).toBe(false);
+    }
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${team}/cdn-cgi/access/certs`);
+    // A real token for a known kid still works afterwards.
+    expect((await verifyAccess(req(await sign({ iss: team })), e)).ok).toBe(true);
   });
 });

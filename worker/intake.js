@@ -1,12 +1,12 @@
 // Verified intake: the trust rule for incoming mail, storage, and the Google confirmation pass-through.
 // classifyMessage is a pure function so tests drive it directly. Rejections are logged without
 // any local part, recipient or body, and nothing is written to KV for them.
-import { splitHeaderBlock, parseHeaders, parseFromHeader, firstAuthResults, isCloudflareAuthserv } from './headers.js';
+import { parseRawHeaders, parseFromHeader, firstAuthResults, isCloudflareAuthserv } from './headers.js';
 
 export const GOOGLE_CONFIRM = 'forwarding-noreply@google.com';
-export const MAX_RAW_BYTES = 5_000_000;
-export const MAIL_TTL = 4838400; // 8 weeks
-export const CONFIRM_DAILY_CAP = 3;
+const MAX_RAW_BYTES = 5_000_000;
+const MAIL_TTL = 4838400; // 8 weeks
+const CONFIRM_DAILY_CAP = 3;
 const CONFIRM_SUBJECT = /Gmail Forwarding Confirmation|Receive Mail from/i;
 
 const list = (s) => String(s ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -54,7 +54,7 @@ export async function messageKey(headers, bytes) {
 const plain = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
 const logReject = (reason, extra = {}) => console.log(JSON.stringify({ kind: 'rejected', reason, ...extra }));
 
-export async function handleVerifiedEmail(message, env, ctx) {
+export async function handleVerifiedEmail(message, env) {
   if (String(message.to).toLowerCase() !== String(env.INBOUND_ADDRESS).toLowerCase()) {
     message.setReject('Unknown address');
     return;
@@ -71,7 +71,7 @@ export async function handleVerifiedEmail(message, env, ctx) {
       logReject('too_large');
       return;
     }
-    const headers = parseHeaders(splitHeaderBlock(new TextDecoder('latin1').decode(new Uint8Array(bytes.slice(0, 65536)))));
+    const headers = parseRawHeaders(bytes);
     const result = classifyMessage({ headers, env });
 
     if (result.decision === 'reject') {
