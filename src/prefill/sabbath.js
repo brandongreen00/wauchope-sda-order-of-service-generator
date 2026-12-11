@@ -71,3 +71,60 @@ export function yearForDayMonth(day, month, now = new Date()) {
   }
   return best;
 }
+
+const MONTH_WORDS = [
+  ['jan', 'january'], ['feb', 'february'], ['mar', 'march'], ['apr', 'april'], ['may', 'may'], ['jun', 'june'],
+  ['jul', 'july'], ['aug', 'august'], ['sep', 'september', 'sept'], ['oct', 'october'], ['nov', 'november'], ['dec', 'december'],
+];
+const MONTH_ALT = MONTH_WORDS.flat().sort((a, b) => b.length - a.length).join('|');
+const MONTH_RE = new RegExp(String.raw`(?<![a-z])(${MONTH_ALT})\.?(?![a-z])`, 'i');
+const ORDINAL = '(?:st|nd|rd|th)?';
+
+function monthNumber(word) {
+  const w = word.toLowerCase();
+  return MONTH_WORDS.findIndex((names) => names.includes(w)) + 1;
+}
+
+function validDate(year, month, day) {
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+
+// Reads a date out of loose text: "December 12th", "12 December", "DEC 05",
+// "26th September 2026", "Sabbath 12 December", "12/12/2026" (d/m/yyyy).
+// Without a year, the year that puts the date nearest `referenceDate` is used
+// (a January date seen in December is next year). Returns { iso, year, month, day }
+// (month 1-12) or null.
+export function parseLooseDate(text, referenceDate = new Date()) {
+  const s = String(text ?? '');
+  const ref = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  let day;
+  let month;
+  let year = null;
+
+  const numeric = s.match(/(?<!\d)(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)/);
+  if (numeric) {
+    day = Number(numeric[1]);
+    month = Number(numeric[2]);
+    year = Number(numeric[3]);
+    if (year < 100) year += 2000;
+  } else {
+    const m = MONTH_RE.exec(s);
+    if (!m) return null;
+    month = monthNumber(m[1]);
+    const before = s.slice(0, m.index);
+    const after = s.slice(m.index + m[0].length);
+    const dayAfter = after.match(new RegExp(String.raw`^[\s,.-]*(\d{1,2})${ORDINAL}(?!\d)`, 'i'));
+    const dayBefore = before.match(new RegExp(String.raw`(?<!\d)(\d{1,2})${ORDINAL}(?:\s+of)?[\s,.-]*$`, 'i'));
+    const picked = dayAfter ?? dayBefore;
+    if (!picked) return null;
+    day = Number(picked[1]);
+    const yearMatch = (dayAfter ? after.slice(dayAfter[0].length) : after).match(/(?<!\d)(20\d{2})(?!\d)/);
+    if (yearMatch) year = Number(yearMatch[1]);
+  }
+
+  if (!(month >= 1 && month <= 12) || !(day >= 1 && day <= 31)) return null;
+  if (year == null) year = yearForDayMonth(day, MONTHS[month - 1], ref);
+  if (!validDate(year, month, day)) return null;
+  return { iso: `${year}-${pad(month)}-${pad(day)}`, year, month, day };
+}

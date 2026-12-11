@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comingSabbath, sydneyDateParts, yearForDayMonth } from '../../src/prefill/sabbath.js';
+import { comingSabbath, sydneyDateParts, yearForDayMonth, parseLooseDate } from '../../src/prefill/sabbath.js';
 
 const at = (iso) => new Date(iso);
 
@@ -76,5 +76,41 @@ describe('yearForDayMonth', () => {
   it('falls back to the current Sydney year for unparseable input', () => {
     expect(yearForDayMonth('', '', at('2026-12-11T01:00:00Z'))).toBe(2026);
     expect(yearForDayMonth('x', 'Smarch', at('2026-12-11T01:00:00Z'))).toBe(2026);
+  });
+});
+
+describe('parseLooseDate', () => {
+  const ref = at('2026-12-02T01:00:00Z');
+  const d = (iso) => ({ iso, year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)), day: Number(iso.slice(8)) });
+
+  it('reads the formats bulletins and subjects use', () => {
+    expect(parseLooseDate('December 12th', ref)).toEqual(d('2026-12-12'));
+    expect(parseLooseDate('12 December', ref)).toEqual(d('2026-12-12'));
+    expect(parseLooseDate('DEC 05', ref)).toEqual(d('2026-12-05'));
+    expect(parseLooseDate('Sabbath 12 December', ref)).toEqual(d('2026-12-12'));
+    expect(parseLooseDate('1st of December', ref)).toEqual(d('2026-12-01'));
+    expect(parseLooseDate('Sept 3rd', ref)).toEqual(d('2026-09-03'));
+  });
+  it('uses an explicit year', () => {
+    expect(parseLooseDate('26th September 2026', ref)).toEqual(d('2026-09-26'));
+    expect(parseLooseDate('September 26, 2025', ref)).toEqual(d('2025-09-26'));
+  });
+  it('reads d/m/yyyy, with or without a leading zero', () => {
+    expect(parseLooseDate('12/12/2026', ref)).toEqual(d('2026-12-12'));
+    expect(parseLooseDate('Bulletin 5/12/2026', ref)).toEqual(d('2026-12-05'));
+    expect(parseLooseDate('05/12/2026', ref)).toEqual(d('2026-12-05'));
+  });
+  it('picks the year nearest the reference date, rolling Dec into Jan', () => {
+    expect(parseLooseDate('January 2nd', at('2026-12-30T01:00:00Z'))).toEqual(d('2027-01-02'));
+    expect(parseLooseDate('December 26', at('2027-01-02T01:00:00Z'))).toEqual(d('2026-12-26'));
+  });
+  it('returns null for impossible or missing dates', () => {
+    expect(parseLooseDate('February 30th', ref)).toBeNull();
+    expect(parseLooseDate('32 December', ref)).toBeNull();
+    expect(parseLooseDate('31/13/2026', ref)).toBeNull();
+    expect(parseLooseDate('December', ref)).toBeNull();
+    expect(parseLooseDate('Hello', ref)).toBeNull();
+    expect(parseLooseDate('', ref)).toBeNull();
+    expect(parseLooseDate(undefined, ref)).toBeNull();
   });
 });
