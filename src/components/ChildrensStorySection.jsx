@@ -2,8 +2,10 @@ import FieldFlag, { describedBy, withHighlight } from './FieldFlag.jsx';
 
 export default function ChildrensStorySection({ value, onChange, fx }) {
   return (
-    <div className="section">
-      <h2>Children’s Story</h2>
+    <section className="section">
+      <div className="section__head">
+        <h2>Children’s Story</h2>
+      </div>
       <label className={withHighlight(fx, 'childrensStory', 'toggle-row')}>
         <input
           type="checkbox"
@@ -21,6 +23,6 @@ export default function ChildrensStorySection({ value, onChange, fx }) {
         </span>
       </label>
       <FieldFlag path="childrensStory" fx={fx} />
-    </div>
+    </section>
   );
 }
