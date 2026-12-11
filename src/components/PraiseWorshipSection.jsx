@@ -1,4 +1,5 @@
 import SongRow from './SongRow.jsx';
+import Icon from './Icon.jsx';
 
 function makeBlankSong() {
   return {
@@ -22,20 +23,30 @@ export default function PraiseWorshipSection({ songs, kidsSong, onSongsChange, o
     onSongsChange((prev) => [...prev, song]);
   }
   return (
-    <div className="section">
-      <h2>Praise &amp; Worship</h2>
-      {songs.map((s) => (
-        <SongRow
-          key={s.id}
-          value={s}
-          onChange={(next) => updateSong(s.id, next)}
-          onRemove={() => removeSong(s.id)}
-        />
-      ))}
-      <div className="add-song">
-        <button type="button" className="btn" onClick={addSong}>+ Add song</button>
+    <section className="section">
+      <div className="section__head">
+        <h2>Praise &amp; Worship</h2>
+        <p className="section__desc">Search the hymnal by number or title, or type any song.</p>
       </div>
-      <div style={{ marginTop: 16 }}>
+      <div className="song-list">
+        {songs.map((s, i) => (
+          <SongRow
+            key={s.id}
+            srLabel={`Song ${i + 1}`}
+            value={s}
+            titlePlaceholder="Song title"
+            onChange={(next) => updateSong(s.id, next)}
+            onRemove={() => removeSong(s.id)}
+          />
+        ))}
+      </div>
+      <div className="add-song">
+        <button type="button" className="btn btn-add" onClick={addSong}>
+          <Icon name="plus" />
+          Add song
+        </button>
+      </div>
+      <div className="song-list song-list--kids">
         <SongRow
           label="Kids Song"
           value={kidsSong}
@@ -43,6 +54,6 @@ export default function PraiseWorshipSection({ songs, kidsSong, onSongsChange, o
           hideSearch
         />
       </div>
-    </div>
+    </section>
   );
 }

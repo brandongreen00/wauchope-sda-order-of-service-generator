@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { FIELD_LABELS, isCheckFlag, suggestionText } from './FieldFlag.jsx';
+import Icon from './Icon.jsx';
 
 // The collapsed prefill summary, its live region and the banners above the form.
 // Everything that came from an email (subjects, source lines, flag text) is
@@ -97,6 +98,18 @@ export function summaryStates(prefill, count = 0) {
   }));
 }
 
+// Look of the summary line: warn (amber), ok, info (neutral) or loading.
+const TONE = {
+  signedOut: 'warn',
+  network: 'warn',
+  stale: 'warn',
+  lastWeeks: 'warn',
+  unreadable: 'warn',
+  loading: 'loading',
+  ok: 'ok',
+};
+const TONE_ICON = { warn: 'alert', ok: 'checkCircle', info: 'info', loading: 'spinner' };
+
 function SourceLine({ label, receivedAt, subject }) {
   return (
     <li>
@@ -115,11 +128,17 @@ export function PrefillBanners({ prefill, appPath }) {
     <div className="prefill-banners">
       {signedOut && (
         <div className="banner banner--warn" role="status">
-          Signed out. <a href={appPath} target="_top">Sign in again</a> to load prefill. Your typing is saved on this device.
+          <Icon name="alert" className="banner__icon" />
+          <p className="banner__text">
+            Signed out. <a href={appPath} target="_top">Sign in again</a> to load prefill. Your typing is saved on this device.
+          </p>
         </div>
       )}
       {stale && (
-        <div className="banner banner--warn" role="status">{stale.text}</div>
+        <div className="banner banner--warn" role="status">
+          <Icon name="alert" className="banner__icon" />
+          <p className="banner__text">{stale.text}</p>
+        </div>
       )}
     </div>
   );
@@ -146,16 +165,21 @@ export default function PrefillSummary({
   const otherWorship = sources?.otherWorship ?? [];
   const lines = worship?.sourceLines ?? [];
   const finished = prefill.status !== 'loading';
+  const tone = TONE[primary.key] ?? 'info';
+  const showCount = primary.result && count > 0; // same rule as the line's " · N to check"
 
   return (
     <section className="prefill-summary" aria-label="Prefill">
       <div role="status" className="prefill-summary__live">
         {restoredAt ? (
-          <p className="prefill-summary__restored">Restored your saved form from {arrivedTime(restoredAt)}</p>
+          <p className="prefill-summary__restored">
+            <Icon name="history" />
+            <span>Restored your saved form from {arrivedTime(restoredAt)}</span>
+          </p>
         ) : null}
         {finished ? <span className="sr-only">Prefill result: {primary.line}</span> : null}
       </div>
-      <div className="prefill-summary__row">
+      <div className={`prefill-summary__row prefill-summary__row--${tone}`}>
         <button
           type="button"
           className={`prefill-summary__toggle prefill-summary__toggle--${primary.key}`}
@@ -163,25 +187,47 @@ export default function PrefillSummary({
           aria-controls={panelId}
           onClick={() => setOpen((v) => !v)}
         >
-          <span className="prefill-summary__chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
-          <span>{primary.line}</span>
+          <Icon name={TONE_ICON[tone]} className={`prefill-summary__icon${tone === 'loading' ? ' spin' : ''}`} />
+          <span className="prefill-summary__text">
+            <span className="prefill-summary__line">{primary.text}</span>
+            {showCount ? (
+              <>
+                <span className="sr-only"> · </span>
+                <span className="prefill-summary__count">{count} to check</span>
+              </>
+            ) : null}
+          </span>
+          <span className="prefill-summary__more">
+            <span className="prefill-summary__more-text" aria-hidden="true">{open ? 'Hide' : 'Details'}</span>
+            <Icon name="chevronDown" className="prefill-summary__chevron" />
+          </span>
         </button>
-        {prefill.status === 'network' && onRetry ? (
-          <button type="button" className="btn prefill-summary__retry" onClick={onRetry}>Retry</button>
-        ) : null}
-        {primary.key === 'nothingSaved' ? (
-          <a className="prefill-summary__link" href={SETUP_URL} target="_blank" rel="noreferrer">Setup steps</a>
+        {(prefill.status === 'network' && onRetry) || primary.key === 'nothingSaved' ? (
+          <div className="prefill-summary__actions">
+            {prefill.status === 'network' && onRetry ? (
+              <button type="button" className="btn btn-sm prefill-summary__retry" onClick={onRetry}>
+                <Icon name="refresh" />
+                Retry
+              </button>
+            ) : null}
+            {primary.key === 'nothingSaved' ? (
+              <a className="btn btn-sm btn-accent prefill-summary__link" href={SETUP_URL} target="_blank" rel="noreferrer">Setup steps</a>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <div id={panelId} className="prefill-summary__panel" hidden={!open}>
         {open && (
           <>
             {others.length > 0 && (
-              <ul className="prefill-summary__list">
-                {others.map((s, i) => (
-                  <li key={`${s.key}-${i}`}>{s.text}</li>
-                ))}
-              </ul>
+              <>
+                <h3>Other notes</h3>
+                <ul className="prefill-summary__list">
+                  {others.map((s, i) => (
+                    <li key={`${s.key}-${i}`}>{s.text}</li>
+                  ))}
+                </ul>
+              </>
             )}
             {(sources?.bulletin || worship || otherWorship.length > 0) && (
               <>
@@ -210,13 +256,13 @@ export default function PrefillSummary({
             {suggestions.length > 0 && (
               <>
                 <h3>Newer email suggestions</h3>
-                <ul className="prefill-summary__list">
+                <ul className="prefill-summary__list prefill-summary__list--suggestions">
                   {suggestions.map((s) => (
                     <li key={s.path} className="prefill-summary__suggestion">
-                      <span>{suggestionText(s)} — </span>
+                      <span>{suggestionText(s)}</span>
                       <button
                         type="button"
-                        className="btn field-flag__btn"
+                        className="btn btn-sm btn-accent"
                         aria-label={`Apply suggestion: ${FIELD_LABELS[s.path] ?? 'field'}`}
                         onClick={() => onApplySuggestion?.(s.path)}
                       >

@@ -12,21 +12,27 @@ export default function ClassesSection({ value, onChange, fx }) {
     onChange((prev) => ({ ...prev, [key]: val }));
   }
   return (
-    <div className="section">
-      <h2>Classes</h2>
-      {FIELDS.map(([key, label]) => (
-        <div className={withHighlight(fx, `classes.${key}`, 'field-row')} key={key}>
-          <label htmlFor={key}>{label}</label>
-          <input
-            id={key}
-            type="text"
-            value={value[key]}
-            onChange={(e) => update(key, e.target.value)}
-            aria-describedby={describedBy(fx, `classes.${key}`)}
-          />
-          <FieldFlag path={`classes.${key}`} fx={fx} />
-        </div>
-      ))}
-    </div>
+    <section className="section">
+      <div className="section__head">
+        <h2>Classes</h2>
+      </div>
+      <div className="field-grid">
+        {FIELDS.map(([key, label]) => (
+          <div className={withHighlight(fx, `classes.${key}`, 'field-row')} key={key}>
+            <label htmlFor={key}>{label}</label>
+            <input
+              id={key}
+              type="text"
+              autoComplete="off"
+              autoCapitalize="words"
+              value={value[key]}
+              onChange={(e) => update(key, e.target.value)}
+              aria-describedby={describedBy(fx, `classes.${key}`)}
+            />
+            <FieldFlag path={`classes.${key}`} fx={fx} />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

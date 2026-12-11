@@ -96,24 +96,33 @@ export default function App() {
 
   return (
     <div className="app">
-      <h1>Order of Service Generator</h1>
-      <p className="subtitle">Wauchope SDA — generates a printable PDF (A4 landscape, two halves to cut down the middle).</p>
-      <OrderForm
-        state={state}
-        setState={setState}
-        onGenerate={handleGenerate}
-        generating={generating}
-        flags={draft.flags}
-        suggestions={draft.suggestions}
-        prefill={prefillInfo}
-        highlight={highlight}
-        restoredAt={draft.restoredAt}
-        appPath={import.meta.env.BASE_URL}
-        onRetry={retry}
-        onClearDraft={handleClearDraft}
-        onApplySuggestion={draft.applySuggestion}
-        onDismissFlag={draft.dismissFlag}
-      />
+      <header className="masthead">
+        <div className="masthead__inner">
+          <p className="masthead__eyebrow">Wauchope SDA Church</p>
+          <h1 className="masthead__title">Order of Service</h1>
+          <p className="masthead__lede">
+            Fill in this week’s details, then generate the printable PDF: A4 landscape, two copies to cut down the middle.
+          </p>
+        </div>
+      </header>
+      <main className="page">
+        <OrderForm
+          state={state}
+          setState={setState}
+          onGenerate={handleGenerate}
+          generating={generating}
+          flags={draft.flags}
+          suggestions={draft.suggestions}
+          prefill={prefillInfo}
+          highlight={highlight}
+          restoredAt={draft.restoredAt}
+          appPath={import.meta.env.BASE_URL}
+          onRetry={retry}
+          onClearDraft={handleClearDraft}
+          onApplySuggestion={draft.applySuggestion}
+          onDismissFlag={draft.dismissFlag}
+        />
+      </main>
     </div>
   );
 }

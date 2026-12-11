@@ -52,3 +52,37 @@ describe('HymnSearchInput', () => {
     expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ number: 590, title: 'Trust and Obey' });
   });
 });
+
+describe('HymnSearchInput keyboard', () => {
+  it('Down arrow moves into the suggestions, Escape closes them and returns to the title', async () => {
+    render(<Harness />);
+    await new Promise((r) => setTimeout(r, 20));
+    const title = screen.getByPlaceholderText('Hymn title');
+    title.focus();
+    fireEvent.change(title, { target: { value: 'trust and obey' } });
+    const option = (await screen.findByText('Trust and Obey')).closest('button');
+    fireEvent.keyDown(title, { key: 'ArrowDown' });
+    expect(document.activeElement.tagName).toBe('BUTTON');
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.queryByText('Trust and Obey')).toBeNull();
+    expect(document.activeElement).toBe(title);
+    expect(option.isConnected).toBe(false);
+  });
+
+  it('moving focus to another field closes the list; a blur with no new focus leaves it open', async () => {
+    render(
+      <>
+        <Harness />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    const title = screen.getByPlaceholderText('Hymn title');
+    fireEvent.change(title, { target: { value: 'trust and obey' } });
+    await screen.findByText('Trust and Obey');
+    fireEvent.blur(title, { relatedTarget: null });
+    expect(screen.getByText('Trust and Obey')).toBeInTheDocument();
+    fireEvent.blur(title, { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) });
+    expect(screen.queryByText('Trust and Obey')).toBeNull();
+  });
+});
