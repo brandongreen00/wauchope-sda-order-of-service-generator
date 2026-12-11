@@ -1,0 +1,15 @@
+{
+  // Email intake Worker. Secrets (set with `wrangler secret put`, never stored here):
+  //   INBOUND_ADDRESS  - the random address Email Routing delivers to this Worker
+  //   OWNER_ADDRESS    - the owner's verified destination address (Gmail confirmations are passed on to it)
+  "name": "order-of-service",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "kv_namespaces": [
+    // KV ids are not secret. The id is filled in after the namespace is created.
+    { "binding": "MAIL", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  ]
+}

@@ -1,0 +1,59 @@
+// Spike: records what real forwarded mail looks like (headers, auth results) before the
+// real intake is built. Secrets expected: INBOUND_ADDRESS, OWNER_ADDRESS. KV binding: MAIL.
+import { splitHeaderBlock, parseHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
+
+const GOOGLE_CONFIRM = 'forwarding-noreply@google.com';
+const TTL = 604800;
+
+const trunc = (s, n = 200) => (typeof s === 'string' ? s.slice(0, n) : null);
+// Gmail's forwarding envelope sender (user+caf_=<dest>=<domain>@gmail.com) encodes the
+// secret recipient, so local parts are never logged or stored: keep the domain only.
+const redactLocalParts = (s) => String(s).replace(/[^\s;=<>"(),]+@([A-Za-z0-9.-]+)/g, '…@$1');
+const domainOf = (addr) => (typeof addr === 'string' && addr.includes('@') ? addr.slice(addr.lastIndexOf('@') + 1).toLowerCase() : null);
+
+export default {
+  async email(message, env, ctx) {
+    try {
+      if (String(message.to).toLowerCase() !== String(env.INBOUND_ADDRESS).toLowerCase()) {
+        message.setReject('Unknown address');
+        return;
+      }
+      const bytes = await new Response(message.raw).arrayBuffer();
+      const headerText = splitHeaderBlock(new TextDecoder('latin1').decode(new Uint8Array(bytes.slice(0, 65536))));
+      const headers = parseHeaders(headerText);
+      const from = parseFromHeader(headers);
+      const address = from.ok ? from.address : null;
+
+      if (address && address.toLowerCase() === GOOGLE_CONFIRM) {
+        await message.forward(env.OWNER_ADDRESS);
+        return;
+      }
+
+      const receivedAt = new Date().toISOString();
+      const rand = Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) => b.toString(16).padStart(2, '0')).join('');
+      await env.MAIL.put(`spike:${receivedAt}-${rand}`, bytes, {
+        expirationTtl: TTL,
+        metadata: {
+          from: trunc(address),
+          envelopeFromDomain: domainOf(message.from),
+          rawSize: message.rawSize,
+          receivedAt,
+        },
+      });
+
+      console.log(
+        JSON.stringify({
+          kind: 'spike',
+          from: address,
+          envelopeFromDomain: domainOf(message.from),
+          authResults: headers.filter((h) => h.lname === 'authentication-results').map((h) => redactLocalParts(h.value)),
+          dkimDomains: dkimSignatureDomains(headers),
+          rawSize: message.rawSize,
+        }),
+      );
+    } catch (err) {
+      console.log(JSON.stringify({ kind: 'spike-error', error: String(err && err.message ? err.message : err) }));
+      throw err;
+    }
+  },
+};
