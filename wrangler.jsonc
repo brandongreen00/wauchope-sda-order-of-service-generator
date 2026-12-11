@@ -30,6 +30,6 @@
   },
   "kv_namespaces": [
     // KV ids are not secret. The id is filled in after the namespace is created.
-    { "binding": "MAIL", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    { "binding": "MAIL", "id": "7ecf1eee66284259862651c07aca9f05" }
   ]
 }
