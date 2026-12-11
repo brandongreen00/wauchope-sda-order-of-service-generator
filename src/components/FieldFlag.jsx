@@ -1,5 +1,6 @@
 // Flags and "Apply" suggestions for one field, shown under it in words (never
 // colour alone). Everything email-derived is rendered as a React text node.
+import Icon from './Icon.jsx';
 
 export const FIELD_LABELS = {
   'date.day': 'Day',
@@ -48,43 +49,67 @@ export default function FieldFlag({ path, fx }) {
   const flags = flagsFor(fx, path);
   const sug = suggestionFor(fx, path);
   if (!flags.length && !sug) return null;
-  const hasCheck = flags.some(isCheckFlag);
+  const checks = flags.filter(isCheckFlag);
+  const notes = flags.filter((f) => !isCheckFlag(f));
   const label = FIELD_LABELS[path] ?? 'field';
   return (
     <div className="field-flag" id={flagId(path)}>
-      {flags.map((f, i) => (
-        <p
-          key={i}
-          className={`field-flag__text ${isCheckFlag(f) ? 'field-flag__text--check' : 'field-flag__text--info'}`}
-        >
-          <span className="field-flag__icon" aria-hidden="true">{isCheckFlag(f) ? '⚠' : 'ℹ'}</span>
-          <span className="field-flag__word">{isCheckFlag(f) ? 'Check: ' : 'Note: '}</span>
-          {f.text}
-        </p>
-      ))}
-      {hasCheck && (
-        <button
-          type="button"
-          className="btn field-flag__btn"
-          aria-label={`Looks right: ${label}`}
-          onClick={() => fx?.onDismissFlag?.(path)}
-        >
-          Looks right
-        </button>
+      {checks.length > 0 && (
+        <div className="field-flag__box field-flag__box--check">
+          <Icon name="alert" className="field-flag__icon" />
+          <div className="field-flag__body">
+            {checks.map((f, i) => (
+              <p key={i} className="field-flag__text field-flag__text--check">
+                <span className="field-flag__word">Check: </span>
+                {f.text}
+              </p>
+            ))}
+          </div>
+          <div className="field-flag__actions">
+            <button
+              type="button"
+              className="btn btn-sm field-flag__btn"
+              aria-label={`Looks right: ${label}`}
+              onClick={() => fx?.onDismissFlag?.(path)}
+            >
+              <Icon name="check" />
+              Looks right
+            </button>
+          </div>
+        </div>
+      )}
+      {notes.length > 0 && (
+        <div className="field-flag__box field-flag__box--info">
+          <Icon name="info" className="field-flag__icon" />
+          <div className="field-flag__body">
+            {notes.map((f, i) => (
+              <p key={i} className="field-flag__text field-flag__text--info">
+                <span className="field-flag__word">Note: </span>
+                {f.text}
+              </p>
+            ))}
+          </div>
+        </div>
       )}
       {sug && (
-        <p className="field-flag__text field-flag__text--suggest">
-          <span className="field-flag__icon" aria-hidden="true">↻</span>
-          <span>{suggestionText(sug)} — </span>
-          <button
-            type="button"
-            className="btn field-flag__btn"
-            aria-label={`Apply: ${label}`}
-            onClick={() => fx?.onApplySuggestion?.(path)}
-          >
-            Apply
-          </button>
-        </p>
+        <div className="field-flag__box field-flag__box--suggest">
+          <Icon name="refresh" className="field-flag__icon" />
+          <div className="field-flag__body">
+            <p className="field-flag__text field-flag__text--suggest">
+              <span>{suggestionText(sug)}</span>
+            </p>
+          </div>
+          <div className="field-flag__actions">
+            <button
+              type="button"
+              className="btn btn-sm btn-accent field-flag__btn"
+              aria-label={`Apply: ${label}`}
+              onClick={() => fx?.onApplySuggestion?.(path)}
+            >
+              Apply
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
