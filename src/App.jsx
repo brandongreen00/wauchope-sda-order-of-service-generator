@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { pdf } from '@react-pdf/renderer';
 import OrderForm from './components/OrderForm.jsx';
 import OrderOfServicePDF from './pdf/OrderOfServicePDF.jsx';
@@ -13,9 +13,14 @@ export default function App() {
     sabbathIso,
     initialState: emptyState(),
   });
-  const { form: state, setForm: setState, applyPrefill } = draft;
-  // Status, notices and sources for the summary UI (Unit 10).
+  const { form: state, setForm: setState, applyPrefill, prefilled } = draft;
+  // Status, notices and sources for the summary UI.
   const [prefillInfo, setPrefillInfo] = useState({ status: __PREFILL__ ? 'loading' : 'off', notices: [], sources: null });
+  const [loadTick, setLoadTick] = useState(0);
+  const [cleared, setCleared] = useState(false);
+  const [highlight, setHighlight] = useState(() => new Set());
+  const seen = useRef(null);
+  const highlightTimer = useRef(null);
 
   useEffect(() => {
     if (!__PREFILL__) return undefined;
@@ -38,7 +43,35 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [applyPrefill]);
+  }, [applyPrefill, loadTick]);
+
+  // Fields prefill has just filled get a brief highlight (the class goes after about 2 s).
+  useEffect(() => {
+    const keys = Object.keys(prefilled);
+    if (seen.current === null) {
+      seen.current = new Set(keys); // restored from the draft: not new
+      return;
+    }
+    const fresh = keys.filter((k) => !seen.current.has(k));
+    seen.current = new Set(keys);
+    if (!fresh.length) return;
+    setHighlight(new Set(fresh));
+    clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => setHighlight(new Set()), 2000);
+  }, [prefilled]);
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+
+  const retry = useCallback(() => {
+    setPrefillInfo({ status: 'loading', notices: [], sources: null });
+    setLoadTick((n) => n + 1);
+  }, []);
+
+  const { clearDraft } = draft;
+  const handleClearDraft = useCallback(() => {
+    clearDraft();
+    seen.current = new Set();
+    if (__PREFILL__) retry();
+  }, [clearDraft, retry]);
   const [generating, setGenerating] = useState(false);
 
   async function handleGenerate() {
@@ -72,6 +105,11 @@ export default function App() {
         flags={draft.flags}
         suggestions={draft.suggestions}
         prefill={prefillInfo}
+        highlight={highlight}
+        restoredAt={cleared ? null : draft.restoredAt}
+        appPath={import.meta.env.BASE_URL}
+        onRetry={retry}
+        onClearDraft={handleClearDraft}
         onApplySuggestion={draft.applySuggestion}
         onDismissFlag={draft.dismissFlag}
       />

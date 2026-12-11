@@ -1,7 +1,7 @@
 import HymnSearchInput from './HymnSearchInput.jsx';
 import { KEYS } from '../data/keys.js';
 
-export default function SongRow({ label, value, onChange, onRemove, hideSearch = false }) {
+export default function SongRow({ label, value, onChange, onRemove, hideSearch = false, describedBy, className = "", note = null }) {
   const modulationEnabled = value.modulation !== null && value.modulation !== undefined;
 
   function update(patch) {
@@ -17,7 +17,7 @@ export default function SongRow({ label, value, onChange, onRemove, hideSearch =
   }
 
   return (
-    <div className={`song-row ${label ? 'with-label' : ''}`}>
+    <div className={`song-row ${label ? "with-label" : ""} ${className || ""}`.trim()}>
       {label && <div className="row-label">{label}</div>}
 
       {hideSearch ? (
@@ -25,12 +25,13 @@ export default function SongRow({ label, value, onChange, onRemove, hideSearch =
           <input
             type="text"
             placeholder="Song title"
+            aria-describedby={describedBy}
             value={value.title || ''}
             onChange={(e) => update({ title: e.target.value })}
           />
         </div>
       ) : (
-        <HymnSearchInput value={value} onChange={onChange} />
+        <HymnSearchInput value={value} onChange={onChange} describedBy={describedBy} />
       )}
 
       <select
@@ -75,6 +76,7 @@ export default function SongRow({ label, value, onChange, onRemove, hideSearch =
       ) : (
         <span className="song-row__spacer" />
       )}
+      {note ? <div className="song-row__note">{note}</div> : null}
     </div>
   );
 }

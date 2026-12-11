@@ -1,22 +1,31 @@
-export default function PeopleSection({ value, onChange }) {
+import FieldFlag, { describedBy, withHighlight } from './FieldFlag.jsx';
+
+const FIELDS = [
+  ['av', 'AV'],
+  ['pianist', 'Pianist'],
+  ['songTeam', 'Song Team'],
+];
+
+export default function PeopleSection({ value, onChange, fx }) {
   function update(key, val) {
     onChange({ ...value, [key]: val });
   }
   return (
     <div className="section">
       <h2>People</h2>
-      <div className="field-row">
-        <label htmlFor="av">AV</label>
-        <input id="av" type="text" value={value.av} onChange={(e) => update('av', e.target.value)} />
-      </div>
-      <div className="field-row">
-        <label htmlFor="pianist">Pianist</label>
-        <input id="pianist" type="text" value={value.pianist} onChange={(e) => update('pianist', e.target.value)} />
-      </div>
-      <div className="field-row">
-        <label htmlFor="songTeam">Song Team</label>
-        <input id="songTeam" type="text" value={value.songTeam} onChange={(e) => update('songTeam', e.target.value)} />
-      </div>
+      {FIELDS.map(([key, label]) => (
+        <div className={withHighlight(fx, `people.${key}`, 'field-row')} key={key}>
+          <label htmlFor={key}>{label}</label>
+          <input
+            id={key}
+            type="text"
+            value={value[key]}
+            onChange={(e) => update(key, e.target.value)}
+            aria-describedby={describedBy(fx, `people.${key}`)}
+          />
+          <FieldFlag path={`people.${key}`} fx={fx} />
+        </div>
+      ))}
     </div>
   );
 }

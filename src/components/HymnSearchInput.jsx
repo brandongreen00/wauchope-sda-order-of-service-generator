@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadHymnal, createMatcher } from '../prefill/hymnal.js';
 
-export default function HymnSearchInput({ value, onChange }) {
+export default function HymnSearchInput({ value, onChange, describedBy }) {
   const [hymns, setHymns] = useState([]);
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);
@@ -74,6 +74,7 @@ export default function HymnSearchInput({ value, onChange }) {
       <input
         type="text"
         placeholder="Hymn title"
+        aria-describedby={describedBy}
         value={query}
         onChange={handleTitleChange}
         onFocus={() => results.length > 0 && setOpen(true)}
@@ -82,6 +83,7 @@ export default function HymnSearchInput({ value, onChange }) {
         type="number"
         className="number-input"
         placeholder="No."
+        aria-describedby={describedBy}
         value={value.number ?? ''}
         onChange={handleNumberChange}
         min="1"
