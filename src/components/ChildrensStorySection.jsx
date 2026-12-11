@@ -1,12 +1,17 @@
-export default function ChildrensStorySection({ value, onChange }) {
+import FieldFlag, { describedBy, withHighlight } from './FieldFlag.jsx';
+
+export default function ChildrensStorySection({ value, onChange, fx }) {
   return (
-    <div className="section">
-      <h2>Children’s Story</h2>
-      <label className="toggle-row">
+    <section className="section">
+      <div className="section__head">
+        <h2>Children’s Story</h2>
+      </div>
+      <label className={withHighlight(fx, 'childrensStory', 'toggle-row')}>
         <input
           type="checkbox"
           checked={value}
           onChange={(e) => onChange(e.target.checked)}
+          aria-describedby={describedBy(fx, 'childrensStory')}
         />
         <span className="toggle-row__text">
           Include a children’s story
@@ -17,6 +22,7 @@ export default function ChildrensStorySection({ value, onChange }) {
           </span>
         </span>
       </label>
-    </div>
+      <FieldFlag path="childrensStory" fx={fx} />
+    </section>
   );
 }

@@ -1,0 +1,70 @@
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=example.org header.s=sel2;
+	spf=pass smtp.mailfrom=example.org;
+	dmarc=pass header.from=example.org
+From: Owner Example <owner@example.org>
+To: intake@example.org
+Subject: Fwd: FHSDA 17th October
+Date: Fri, 16 Oct 2026 01:02:03 +0000
+Message-ID: <fwd-attach-1@mail.example.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----=_Part_fwd_attach_example"
+X-Fixture-Envelope-To: intake@example.org
+
+------=_Part_fwd_attach_example
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Forwarded as an attachment.
+------=_Part_fwd_attach_example
+Content-Type: message/rfc822; name="FHSDA 17th October.eml"
+Content-Disposition: attachment; filename="FHSDA 17th October.eml"
+
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=church.example.org header.s=sel1;
+	dmarc=pass header.from=church.example.org
+From: Dan Whitlock <pastor@church.example.org>
+To: member1@example.net, member2@example.net, member3@example.net, owner@example.org
+Subject: FHSDA 17th October
+Date: Thu, 15 Oct 2026 09:40:09 +0000
+Message-ID: <pastor-20261015-3@church.example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+X-Fixture-Envelope-To: intake@example.org
+
+Hi team,
+
+Please find below the details for the worship service this weekend from Pr Corin Haldane.
+
+Sermon title: Living Life on the Limbs
+
+Hymns:
+
+618 Stand Up, Stand Up for Jesus
+
+538 Guide Me, Oh Thou Great Jehovah
+
+573 I’ll Go Where You Want Me to Go
+
+Happy to do a children’s story.
+
+Looking forward to catching up with the wonderful Fairhaven family.
+
+Blessings,
+
+Desmond Whitlock
+
+PASTOR
+Fairhaven | Riverbend
+Seventh-day Adventist Church - Example Conference
+M 0400 555 010
+FAIRHAVEN : 1 Example Road (cnr Sample Street), EXAMPLETON, NSW 2000. | RIVERBEND : 2 Sample Drive, RIVERTON, NSW 2001.
+
+Website<https://example.org/church> | Facebook<https://example.org/facebook> | Instagram<https://example.org/instagram> | NorthPoint<https://example.org/northpoint>
+www.fairhaven.example.org <https://www.fairhaven.example.org/> | riverbend.example.org<https://riverbend.example.org/>
+
+[Image]<https://example.org/church>
+
+This communication and any attachments are intended solely for the named recipient(s). It may contain information that is confidential or privileged. If you are not the intended recipient, please delete it and tell the sender; any other use or copying is not permitted. (Example disclaimer text for test fixtures.)
+------=_Part_fwd_attach_example--

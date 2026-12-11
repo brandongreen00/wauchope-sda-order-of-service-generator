@@ -1,0 +1,41 @@
+name: Deploy to Cloudflare
+
+# Runs only on a push to main or by hand. Worker secrets (ACCESS_*, ALLOWED_EMAILS, INBOUND_ADDRESS,
+# OWNER_ADDRESS) are set once with `wrangler secret put` and are never passed through this workflow.
+# Optional, the owner's choice: add `environment: production` to the job below and give that
+# environment required reviewers, so every deploy waits for an approval click.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Privacy check
+        run: npm run check:privacy
+        env:
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+      - run: npm run build:cf
+      # cloudflare/wrangler-action v4.1.3
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

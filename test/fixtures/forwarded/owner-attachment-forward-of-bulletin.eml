@@ -1,0 +1,640 @@
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=example.org header.s=sel2;
+	spf=pass smtp.mailfrom=example.org;
+	dmarc=pass header.from=example.org
+From: Owner Example <owner@example.org>
+To: intake@example.org
+Subject: Fwd: Example Church Bulletin 12/12/2026
+Date: Wed, 09 Dec 2026 13:00:00 +0000
+Message-ID: <fwd-attach-2@mail.example.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----=_Part_fwd_bulletin_example"
+X-Fixture-Envelope-To: intake@example.org
+
+------=_Part_fwd_bulletin_example
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Forwarding this week’s bulletin.
+------=_Part_fwd_bulletin_example
+Content-Type: message/rfc822; name="Example Church Bulletin 12-12-2026.eml"
+Content-Disposition: attachment; filename="Example Church Bulletin 12-12-2026.eml"
+
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=send.example.com header.s=ml;
+	spf=pass smtp.mailfrom=gmail.com;
+	dmarc=fail header.from=send.example.com
+From: Example Church <bulletin@send.example.com>
+To: owner@example.org
+Subject: Example Church Bulletin 12/12/2026
+Date: Wed, 09 Dec 2026 12:27:47 +0000
+Message-ID: <bulletin-2026-12-12.a1b2c3@send.example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="----=_Part_20261212_example"
+X-Fixture-Envelope-To: intake@example.org
+
+------=_Part_20261212_example
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+View this email in your browser: https://example.org/view/2026-12-12
+------=_Part_20261212_example
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<!doctype html>
+<html lang=3D"" dir=3D"ltr" xmlns:v=3D"urn:schemas-microsoft-com:vml" xmlns=
+:o=3D"urn:schemas-microsoft-com:office:office">
+<head>
+    <meta charset=3D"utf-8">
+    <meta http-equiv=3D"X-UA-Compatible" content=3D"IE=3Dedge">
+    <meta name=3D"viewport" content=3D"width=3Ddevice-width, initial-scale=
+=3D1, user-scalable=3Dyes">
+    <meta name=3D"format-detection" content=3D"telephone=3Dno, date=3Dno, a=
+ddress=3Dno, email=3Dno, url=3Dno">
+    <!--[if mso]>
+    <style>
+        * { font-family: sans-serif !important; }
+    </style>
+    <![endif]-->
+    <style type=3D"text/css">
+        /* RESET STYLES */
+        html, body { margin: 0 !important; padding: 0 !important; width: 10=
+0% !important; height: 100% !important; }
+        body { -webkit-font-smoothing: antialiased; text-rendering: optimiz=
+eLegibility;}
+        img { border: 0; outline: none; text-decoration: none; -ms-interpol=
+ation-mode: bicubic; }
+        table { border-collapse: collapse; }
+        .container { width: 640px; }
+        @media only screen and (max-width: 640px) { .container { width: 100=
+% !important; } .col { display: block; width: 100% !important; } }
+    </style>
+    <title>Example Church Bulletin 12/12/2026</title>
+</head>
+<body style=3D"margin: 0 !important; padding: 0 !important; background-colo=
+r:#F4F7FA;">
+
+    <div style=3D"display:none; font-size:1px; line-height:1px; max-height:=
+0px; max-width:0px; opacity:0; overflow:hidden; mso-hide:all;">Rosters, not=
+ices and what is on this week at Example Church.&#847;&zwnj;&nbsp;&#847;&zw=
+nj;&nbsp;&#847;&zwnj;&nbsp;</div>
+
+    <div class=3D"document" role=3D"article" aria-roledescription=3D"email"=
+ lang=3D"" dir=3D"ltr" style=3D"background-color:#F4F7FA; line-height:100%;=
+ font-size:medium; font-size:max(16px, 1rem);">
+        <table width=3D"100%" align=3D"center" cellspacing=3D"0" cellpaddin=
+g=3D"0" border=3D"0">
+            <tr>
+                <td class=3D"ml-default-border container" style=3D"padding:=
+ 0;">
+
+<table class=3D"ml-default" width=3D"100%" bgcolor=3D"" border=3D"0" cellsp=
+acing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td style=3D"">
+                <table class=3D"container ml-4 ml-default-border" width=3D"=
+640" bgcolor=3D"#ffffff" align=3D"center" border=3D"0" cellspacing=3D"0" ce=
+llpadding=3D"0" style=3D"color: #515856; width: 640px; min-width: 640px; ma=
+rgin-bottom: 0;">
+                    <tr>
+                        <td class=3D"ml-default-border container" height=3D=
+"40" style=3D"line-height: 40px; min-width: 640px;"></td>
+                    </tr>
+                    <tr>
+                        <td>
+<table align=3D"center" width=3D"100%" border=3D"0" cellspacing=3D"0" cellp=
+adding=3D"0">
+    <tr>
+        <td class=3D"row" align=3D"center" style=3D"padding: 0 50px;">
+<a href=3D"https://example.org/t/logo" target=3D"_blank" builder-link-id=3D=
+"2" style=3D"text-decoration: none;" data-link-id=3D"1001">
+        <img src=3D"https://example.org/images/logo.png" border=3D"0" alt=
+=3D"" width=3D"240" class=3D"logo" style=3D"max-width: 240px; display: inli=
+ne-block;">
+    </a>
+        </td>
+    </tr>
+</table>
+                            </td>
+                    </tr>
+                    <tr>
+                        <td height=3D"40" style=3D"line-height: 40px;"></td=
+>
+                    </tr>
+                </table>
+        </td>
+    </tr>
+</table>
+<!--  -->
+
+    <!--  -->
+<table class=3D"ml-default" width=3D"100%" bgcolor=3D"" border=3D"0" cellsp=
+acing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td style=3D"">
+                <table class=3D"container ml-5 ml-default-border" width=3D"=
+640" bgcolor=3D"#ffffff" align=3D"center" border=3D"0" cellspacing=3D"0" ce=
+llpadding=3D"0" style=3D"color: #515856; width: 640px; min-width: 640px; ma=
+rgin-bottom: 0;">
+                    <tr>
+                        <td class=3D"row" style=3D"padding: 0 50px;">
+
+    <h2 style=3D"font-family: 'Inter', sans-serif; color: #000000; font-siz=
+e: 28px; line-height: 125%; font-weight: bold; margin-bottom: 10px;"><stron=
+g>Garden day this week</strong></h2>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;">Everyone is w=
+elcome. Bring a plate to share and a friend to meet. More details at <a hre=
+f=3D"https://example.org/notices" target=3D"_blank" style=3D"color: #0d6efd=
+;">example.org</a>.</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;">Please see th=
+e welcome desk if you would like a printed copy of any notice.</p>
+
+                            </td>
+                    </tr>
+                    <tr>
+                        <td height=3D"20" style=3D"line-height: 20px;"></td=
+>
+                    </tr>
+                </table>
+        </td>
+    </tr>
+</table>
+<!--  -->
+
+
+<!--  -->
+<table class=3D"ml-default" width=3D"100%" bgcolor=3D"" border=3D"0" cellsp=
+acing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td style=3D"">
+           =20
+               =20
+               =20
+
+               =20
+               =20
+
+                <table class=3D"container ml-6 ml-default-border" width=3D"=
+640" bgcolor=3D"#ffffff" align=3D"center" border=3D"0" cellspacing=3D"0" ce=
+llpadding=3D"0" style=3D"color: #515856; width: 640px; min-width: 640px; ma=
+rgin-bottom: 0;">
+                    <tr>
+                        <td class=3D"ml-default-border container" height=3D=
+"20" style=3D"line-height: 20px; min-width: 640px;"></td>
+                    </tr>
+                    <tr>
+                        <td class=3D"row" style=3D"padding: 0 50px;">
+
+   =20
+    <p style=3D"font-family: 'Inter', sans-serif; color: #515856; font-size=
+: 16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong></s=
+trong></p>
+<h1 style=3D"font-family: 'Inter', sans-serif; color: #000000; font-size: 3=
+6px; line-height: 125%; font-weight: bold; font-style: normal; text-decorat=
+ion: none; margin-bottom: 0;"><strong>Rosters</strong></h1>
+
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+
+
+
+
+                            </td>
+                    </tr>
+                    <tr>
+                        <td height=3D"20" style=3D"line-height: 20px;"></td=
+>
+                    </tr>
+                </table>
+               =20
+                   =20
+                   =20
+               =20
+           =20
+        </td>
+    </tr>
+</table>
+<!--  -->
+
+
+    <!--  -->
+<table class=3D"ml-default" width=3D"100%" bgcolor=3D"" border=3D"0" cellsp=
+acing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td style=3D"">
+           =20
+               =20
+               =20
+
+               =20
+               =20
+
+                <table class=3D"container ml-8 ml-default-border" width=3D"=
+640" bgcolor=3D"#ffffff" align=3D"center" border=3D"0" cellspacing=3D"0" ce=
+llpadding=3D"0" style=3D"color: #515856; width: 640px; min-width: 640px; ma=
+rgin-bottom: 0;">
+                    <tr>
+                        <td class=3D"ml-default-border container" height=3D=
+"40" style=3D"line-height: 40px; min-width: 640px;"></td>
+                    </tr>
+                    <tr>
+                        <td class=3D"row" style=3D"padding: 0 50px;">
+
+   =20
+   =20
+
+<table width=3D"100%" border=3D"0" cellspacing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td class=3D"col" valign=3D"top" width=3D"250">
+           =20
+    <p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-si=
+ze: 16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>T=
+HIS WEEK - December 12th</strong><strong></strong><strong></strong></p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Speak=
+er</strong>: Pr. Isla Bellamy</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Offer=
+ing</strong>: Local Church Budget</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Elder=
+ on Duty: </strong>Blake</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Deaco=
+ns</strong>: Lane, Gale, Hollis, Sutton</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Piani=
+st</strong>: Mika</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Music=
+ Team</strong>: Harper, Indy, Nyla, Gray, Orla-Pax, Remy</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Audio=
+/Visual</strong>: Sloane &amp; Uma</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Greet=
+er</strong>: Teagan &amp; Ines</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Sabba=
+th School Prelims</strong>: Kindy Sabbath School</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Kindy=
+ Lesson</strong>: Kit/Lark &amp; Parker</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Prima=
+ry Lesson</strong>: Wren &amp; Quinn</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Junio=
+r Lesson:</strong> Zeke</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Teen =
+Lesson</strong>: Bryn &amp; Arden</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Youth=
+ Lesson:</strong> Avery &amp; Jules</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Young=
+ Adults</strong>: TBA</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Seeke=
+r=E2=80=99s Study Leader</strong>: Emery</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>3AM S=
+tudy Leader</strong>: Fern</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Front=
+ Adult Class Leader</strong>: Corin</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Back =
+Adult Class Leader</strong>: Hollis</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><br></p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><br></p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 0;"><br></p>
+
+   =20
+
+        </td>
+        <td class=3D"col" width=3D"40" height=3D"30" style=3D"line-height: =
+30px;"></td>
+        <td class=3D"col" valign=3D"top" width=3D"250">
+           =20
+    <p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-si=
+ze: 16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>N=
+EXT WEEK - December 19th</strong></p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Speak=
+er</strong>: Pr.=C2=A0Isla Bellamy</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Offer=
+ing</strong>: Local Church Budget</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Elder=
+ on Duty: </strong>Emery</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Deaco=
+ns</strong>: Corin, Dana,=C2=A0Ellis, Finley</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Piani=
+st</strong>: Nyla</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Music=
+ Team</strong>: Eden, Oakley, Mika, Flynn, Greer</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Audio=
+/Visual</strong>: Morgan &amp;=C2=A0Briar</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Greet=
+er</strong>: Briar &amp; Uma</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Sabba=
+th School Prelims</strong>: Zola</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Kindy=
+ Lesson</strong>: Oakley &amp;=C2=A0Reese</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Prima=
+ry Lesson</strong>: Wren &amp; Quinn</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Junio=
+r Lesson:</strong>=C2=A0Tatum &amp;=C2=A0Merritt</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Teen =
+Lesson</strong>: Ayla &amp;=C2=A0Arden</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Youth=
+ Lesson:</strong>=C2=A0Cato &amp;=C2=A0Darcy</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Young=
+ Adults</strong>: TBA</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Seeke=
+r=E2=80=99s Study Leader</strong>: Emery</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>3AM S=
+tudy Leader</strong>: Fern</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Front=
+ Adult Class Leader</strong>: Hollis</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 0;"><strong>Back Adu=
+lt Class Leader</strong>: Zola</p>
+
+   =20
+
+        </td>
+    </tr>
+</table>
+
+
+
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+   =20
+   =20
+
+
+
+   =20
+   =20
+
+
+
+
+
+   =20
+   =20
+   =20
+
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+
+
+
+
+
+
+
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+   =20
+
+
+
+
+
+
+
+                            </td>
+                    </tr>
+                    <tr>
+                        <td height=3D"40" style=3D"line-height: 40px;"></td=
+>
+                    </tr>
+                </table>
+               =20
+                   =20
+                   =20
+               =20
+           =20
+        </td>
+    </tr>
+</table>
+<!--  -->
+
+    <!--  -->
+<table class=3D"ml-default" width=3D"100%" bgcolor=3D"" border=3D"0" cellsp=
+acing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td style=3D"">
+                <table class=3D"container ml-16 ml-default-border" width=3D=
+"640" bgcolor=3D"#fd7e14" align=3D"center" border=3D"0" cellspacing=3D"0" c=
+ellpadding=3D"0" style=3D"color: #515856; width: 640px; min-width: 640px; m=
+argin-bottom: 0;">
+                    <tr>
+                        <td class=3D"ml-default-border container" height=3D=
+"20" style=3D"line-height: 20px; min-width: 640px;"></td>
+                    </tr>
+                    <tr>
+                        <td class=3D"row" style=3D"padding: 0 50px;">
+
+    <p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-si=
+ze: 16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><br></p>
+<h1 style=3D"font-family: 'Inter', sans-serif; color: #000000; font-size: 3=
+6px; line-height: 125%; font-weight: bold; font-style: normal; text-decorat=
+ion: none; margin-bottom: 0;"><strong>At A Glance</strong></h1>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Sabba=
+th School</strong> 9:30 am</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Divin=
+e Service</strong> 11:00 am</p>
+<p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-size: =
+16px; line-height: 150%; margin-top: 0; margin-bottom: 10px;"><strong>Fello=
+wship lunch</strong> 12:30 pm</p>
+
+                            </td>
+                    </tr>
+                    <tr>
+                        <td height=3D"20" style=3D"line-height: 20px;"></td=
+>
+                    </tr>
+                </table>
+        </td>
+    </tr>
+</table>
+<!--  -->
+
+    <!--  -->
+<table class=3D"ml-default" width=3D"100%" bgcolor=3D"" border=3D"0" cellsp=
+acing=3D"0" cellpadding=3D"0">
+    <tr>
+        <td style=3D"">
+                <table class=3D"container ml-18 ml-default-border" width=3D=
+"640" bgcolor=3D"#ffffff" align=3D"center" border=3D"0" cellspacing=3D"0" c=
+ellpadding=3D"0" style=3D"color: #515856; width: 640px; min-width: 640px; m=
+argin-bottom: 0;">
+                    <tr>
+                        <td class=3D"row" style=3D"padding: 20px 50px;">
+    <p style=3D"font-family: Helvetica, sans-serif; color: #515856; font-si=
+ze: 12px; line-height: 150%; margin-top: 0; margin-bottom: 10px;">Example C=
+hurch, 1 Example Road, Exampleton. You are receiving this because you signe=
+d up at example.org. <a href=3D"https://example.org/unsubscribe" style=3D"c=
+olor: #515856;">Unsubscribe</a></p>
+                            </td>
+                    </tr>
+                </table>
+        </td>
+    </tr>
+</table>
+<!--  -->
+
+                </td>
+            </tr>
+        </table>
+
+                    <table cellpadding=3D"0" cellspacing=3D"0" border=3D"0"=
+ align=3D"center" width=3D"640" style=3D"max-width: 640px; width: 100%;">
+    <tr class=3D"ml-hide-branding">
+        <td align=3D"center">
+            <a builder-link-id=3D"-3" href=3D"https://example.org/mailer" t=
+arget=3D"_blank" style=3D"text-decoration: none;" data-link-id=3D"1002">
+                <img width=3D"100" border=3D"0" alt=3D"Sent by Example Mail=
+er" src=3D"https://example.org/images/sent-by.png" style=3D"display: block;=
+">
+            </a>
+        </td>
+    </tr>
+</table>
+
+    </div>
+
+<span style=3D"display:none"><img src=3D"https://example.org/t/open.gif" wi=
+dth=3D"1" height=3D"1" alt=3D"" style=3D"display:block;height:0px;width:0px=
+;max-width:0px;max-height:0px;overflow:hidden;" border=3D"0"></span></body>
+</html>
+
+------=_Part_20261212_example--
+------=_Part_fwd_bulletin_example--

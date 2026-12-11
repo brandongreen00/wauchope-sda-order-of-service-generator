@@ -1,0 +1,35 @@
+{
+  // Email intake Worker and the app shell. Secrets (set with `wrangler secret put`, never stored here):
+  //   INBOUND_ADDRESS   - the random address Email Routing delivers to this Worker
+  //   OWNER_ADDRESS     - the owner's verified destination address (Gmail confirmations are passed on to it)
+  //   ACCESS_TEAM_DOMAIN - the Zero Trust team URL, e.g. https://<team>.cloudflareaccess.com (no trailing slash)
+  //   ACCESS_AUD        - the Access application's Audience (AUD) tag
+  //   BULLETIN_FROM, PASTOR_FROM - the exact From addresses of the bulletin and the pastor's emails
+  //   BULLETIN_DKIM_DOMAINS, PASTOR_DKIM_DOMAINS, OWNER_DKIM_DOMAINS - comma-separated DKIM signing-domain allow-lists per sender class
+  //   ALLOWED_EMAILS    - comma-separated sign-in emails allowed in (matches the Access policy)
+  "name": "order-of-service",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Not secret. "spike" stores everything sent to the secret address for 7 days; any other value (or none) applies the trust rule.
+  // MUST be changed to "verified" here, in the repo, once the spike has run: every deploy overwrites a value edited in the dashboard.
+  "vars": { "INTAKE_MODE": "spike" },
+  "observability": { "enabled": true },
+  // Two exact routes: the bare path (redirected to the trailing slash) and everything under it.
+  "routes": [
+    { "pattern": "brandongreen.app/order-of-service-generator", "zone_name": "brandongreen.app" },
+    { "pattern": "brandongreen.app/order-of-service-generator/*", "zone_name": "brandongreen.app" }
+  ],
+  // The Worker checks the Access token on every request before serving any asset.
+  "assets": {
+    "directory": "./dist-cf",
+    "binding": "ASSETS",
+    "base_path": "/order-of-service-generator",
+    "run_worker_first": true
+  },
+  "kv_namespaces": [
+    // KV ids are not secret. The id is filled in after the namespace is created.
+    { "binding": "MAIL", "id": "7ecf1eee66284259862651c07aca9f05" }
+  ]
+}

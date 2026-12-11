@@ -1,0 +1,127 @@
+# Cloudflare setup
+
+## Part 1: email
+
+This sets up a private mailbox address that only the app reads. Nothing here is published, and the address is never written in the repo or in chat.
+
+### 1. Give the PC access to Cloudflare
+
+Pick one.
+
+- **Easiest:** on the PC, open a terminal in the project folder and run `npx wrangler login`. Sign in to Cloudflare in the browser tab that opens. Done once.
+- **Or an API token:** Cloudflare dashboard, My Profile, API Tokens, Create Token, use the "Edit Cloudflare Workers" template. Limit it to this account and the brandongreen.app zone. Save it on the PC in the file `%USERPROFILE%\.oos-cloudflare.env` as one line: `CLOUDFLARE_API_TOKEN=` followed by the token. Never paste the token in chat or put it in the repo.
+
+### 2. What the agent does next
+
+You do not need to do any of this. The agent will:
+
+1. Create the KV namespace (the small storage the Worker writes to).
+2. Deploy the spike Worker, named order-of-service.
+3. Set the two secrets, INBOUND_ADDRESS and OWNER_ADDRESS. After the spike has shown what real mail looks like, it also sets BULLETIN_FROM, PASTOR_FROM and the BULLETIN_DKIM_DOMAINS, PASTOR_DKIM_DOMAINS and OWNER_DKIM_DOMAINS secrets, then flips INTAKE_MODE to "verified" (a one-line change to `vars` in wrangler.jsonc, then a deploy).
+4. Make the random address and give it to you (in the terminal only).
+
+### 3. Cloudflare dashboard
+
+1. Open the brandongreen.app zone, then Email, then Email Routing.
+2. Click enable. It adds MX and SPF records; nothing else uses mail on this domain today.
+3. Destination addresses: add your Gmail address. Open the verification email in Gmail and click the link.
+4. Routing rules: Create address. Custom address = the random address the agent gave you.
+5. Action = "Send to a Worker", then choose order-of-service.
+6. Catch-all address: set it to Drop.
+
+### 4. Gmail
+
+1. Gmail, Settings, See all settings, Forwarding and POP/IMAP.
+2. Add a forwarding address: the random address.
+3. Gmail sends a confirmation to it. The Worker passes it on to your Gmail. Click the link in that email.
+4. Create a filter: From = the bulletin sender OR the pastor's address. Choose "Forward it to" the random address. Leave "Keep Gmail's copy" as it is.
+
+### 5. Send the samples
+
+Forward the latest bulletin and the pastor's latest worship email by hand, each twice:
+
+1. Once normally.
+2. Once with "Forward as attachment".
+
+### 6. Tell the agent "sent"
+
+The agent reads the logs and fills in the findings below.
+
+### Findings (the agent fills this in)
+
+- Authentication-Results seen, per class (bulletin, pastor, forwarded by you):
+  - _pending_
+- Signing domains (header.d):
+  - _pending_
+- CPU time per message:
+  - _pending_
+- Decision-gate outcome:
+  - _pending_
+
+### If the address ever leaks
+
+1. Ask the agent for a new random address.
+2. In Gmail, remove the old forwarding address, add the new one (confirm it as in step 4), and edit the filter to forward to the new one.
+3. The agent updates the INBOUND_ADDRESS secret on the Worker.
+4. In Cloudflare, Email Routing, delete the old routing rule and add one for the new address (same Worker action).
+
+## Part 2: the app behind Access
+
+This puts the app at brandongreen.app/order-of-service-generator, behind a Cloudflare sign-in that only your Gmail can pass. The Worker also checks the sign-in itself, so a mistake in the Access settings still keeps strangers out.
+
+### 1. A placeholder DNS record
+
+1. Cloudflare dashboard, the brandongreen.app zone, DNS, Records, Add record.
+2. Type AAAA, Name `@`, IPv6 address `100::`, Proxy status = Proxied (orange cloud). Save.
+
+This points nowhere real. It only makes Cloudflare route requests for the domain through the Worker.
+
+### 2. The Access application
+
+1. Cloudflare dashboard, Zero Trust, Access, Applications, Add an application, Self-hosted.
+2. Domain: brandongreen.app. Path: `order-of-service-generator`.
+3. Policy: action Allow, rule Emails = your Gmail address. Nothing else.
+4. Login method: One-time PIN only.
+5. Session duration: 1 month.
+6. Save, then copy two things: the Application Audience (AUD) tag, and your team domain (it looks like `https://<team>.cloudflareaccess.com`). Give them to the agent in the terminal, not in chat or the repo.
+
+### 3. Worker secrets
+
+The agent sets these on the Worker with `wrangler secret put`: ACCESS_TEAM_DOMAIN (the team domain), ACCESS_AUD (the AUD tag) and ALLOWED_EMAILS (your Gmail address; commas separate more than one). They are never stored in the repo.
+
+### 4. The deploy workflow's keys
+
+1. Cloudflare dashboard, My Profile, API Tokens, Create Token, Create Custom Token.
+2. Permissions: Account, Workers Scripts, Edit. Zone, Workers Routes, Edit. Account, Workers KV Storage, Edit. Nothing for DNS or Access.
+3. Resources: this account only, and the brandongreen.app zone only.
+4. Set an expiry date (and put a reminder in your calendar to renew it).
+5. GitHub repo, Settings, Secrets and variables, Actions, add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (your account ID, on the dashboard's right-hand side).
+6. Optional: make a GitHub environment called `production` with you as a required reviewer, and add `environment: production` to the job in `.github/workflows/deploy-cloudflare.yml`. Every deploy then waits for your approval.
+
+The workflow deploys on every push to main, after the tests and the privacy check pass.
+
+### Live checks
+
+On 11 December 2026, the [private app](https://brandongreen.app/order-of-service-generator/) went live from the feature branch through Wrangler. A separate owner-only Allow policy inherits the application's one-month session and uses One-time PIN. The SSH policy is unchanged.
+
+The first sign-in returned 403 because the browser came back from the Access domain. The [Worker](../worker/index.js) now allows a cross-site top-level GET of the app page to reach JWT validation. The [regression tests](../test/worker/paths.test.js) cover the return from Access, a missing token, and refusal of cross-site API, asset, iframe and POST requests.
+
+Chrome loaded the signed-in form and downloaded a one-page landscape A4 PDF with two copies at desktop width and at 390 px. The console showed no CSP errors. A physical phone, live response headers and session expiry still need separate checks. The local Worker tests checked the headers. Email intake remains in sample mode pending forwarded messages.
+
+- [x] Signed out, the bare path, app page, built script, deep path, hymn list, ping and email endpoints all returned 302 to the same Access application.
+- [ ] `/order-of-service-generatorX` and `/order-of-service-generator-old` should return 404. Both returned 522 from the placeholder origin outside the two Worker routes. Neither served the app or any data.
+- [x] Cloudflare reports the Worker's `workers.dev` subdomain and preview URLs disabled.
+- [ ] Signed in, the app loads and `curl -I https://brandongreen.app/order-of-service-generator/` with your sign-in cookie, or the browser's Network tab, shows `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`.
+- [ ] Signed in on the phone and on the PC: fill in a service, press Generate PDF, and the PDF downloads. Open the browser console (PC) and confirm there are no Content Security Policy errors. If the PDF fails with a "worker-src" or "script-src" error, tell the agent; the policy needs one more allowance.
+- [ ] After the session ends (or after clearing cookies), the app reports being signed out instead of showing an error.
+
+## Inspecting what the Worker stored (from the PC)
+
+After `npx wrangler login` on the PC, these read the Worker's storage without opening the dashboard:
+
+- List the spike captures: `npx wrangler kv key list --binding MAIL --remote --prefix spike:`
+- Save one as a file (keep it in the git-ignored `test/fixtures-private/`): `npx wrangler kv key get "<key>" --binding MAIL --remote > test/fixtures-private/<name>.eml`
+- List genuine mail once verified mode is on: `npx wrangler kv key list --binding MAIL --remote --prefix mail:`
+- Watch the Worker's log lines live (rejection reasons, spike header summaries): `npx wrangler tail`
+
+Treat sample logs and KV metadata as private. The [sample handler](../worker/index.js) records the full From address. Keep those records out of the public repository.

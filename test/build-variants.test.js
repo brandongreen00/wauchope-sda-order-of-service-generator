@@ -1,0 +1,60 @@
+// @vitest-environment node
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { build } from 'vite';
+import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(fileURLToPath(import.meta.url), '..', '..');
+let tmp;
+let pagesDir;
+let cfDir;
+
+async function buildInto(outDir, mode) {
+  await build({
+    root,
+    configFile: join(root, 'vite.config.js'),
+    mode,
+    logLevel: 'silent',
+    build: { outDir, emptyOutDir: true },
+  });
+}
+
+function jsFiles(dir) {
+  return readdirSync(join(dir, 'assets'))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => readFileSync(join(dir, 'assets', f), 'utf8'));
+}
+
+describe('build variants', () => {
+  beforeAll(async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'osg-build-'));
+    pagesDir = join(tmp, 'pages');
+    cfDir = join(tmp, 'cf');
+    await buildInto(pagesDir, 'production');
+    await buildInto(cfDir, 'cf');
+  }, 240000);
+
+  afterAll(() => {
+    if (tmp) rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('cf build references assets under /order-of-service-generator/', () => {
+    const html = readFileSync(join(cfDir, 'index.html'), 'utf8');
+    expect(html).toContain('/order-of-service-generator/assets/');
+    expect(html).not.toContain('/wauchope-sda-order-of-service-generator/');
+  });
+
+  it('Pages build references assets under the Pages base', () => {
+    const html = readFileSync(join(pagesDir, 'index.html'), 'utf8');
+    expect(html).toContain('/wauchope-sda-order-of-service-generator/assets/');
+  });
+
+  it('Pages bundle has no /api/ string and no postal-mime', () => {
+    for (const js of jsFiles(pagesDir)) {
+      expect(js).not.toContain('/api/');
+      expect(js).not.toContain('postal-mime');
+    }
+  });
+});
