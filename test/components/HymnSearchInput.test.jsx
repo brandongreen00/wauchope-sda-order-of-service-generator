@@ -68,4 +68,21 @@ describe('HymnSearchInput keyboard', () => {
     expect(document.activeElement).toBe(title);
     expect(option.isConnected).toBe(false);
   });
+
+  it('moving focus to another field closes the list; a blur with no new focus leaves it open', async () => {
+    render(
+      <>
+        <Harness />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    const title = screen.getByPlaceholderText('Hymn title');
+    fireEvent.change(title, { target: { value: 'trust and obey' } });
+    await screen.findByText('Trust and Obey');
+    fireEvent.blur(title, { relatedTarget: null });
+    expect(screen.getByText('Trust and Obey')).toBeInTheDocument();
+    fireEvent.blur(title, { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) });
+    expect(screen.queryByText('Trust and Obey')).toBeNull();
+  });
 });

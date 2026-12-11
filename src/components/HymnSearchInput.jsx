@@ -100,9 +100,11 @@ export default function HymnSearchInput({ value, onChange, describedBy, titlePla
       setOpen(false);
     }
   }
-  // Tabbing out of the field closes the list.
+  // Tabbing to another field closes the list. A blur with no new focus (a tap on a suggestion on
+  // some phones) is left to the outside-click handler, so the tap still picks the hymn.
   function handleBlur(e) {
-    if (containerRef.current && !containerRef.current.contains(e.relatedTarget)) setOpen(false);
+    const next = e.relatedTarget;
+    if (next && containerRef.current && !containerRef.current.contains(next)) setOpen(false);
   }
 
   const showList = open && results.length > 0;

@@ -221,7 +221,7 @@ export default function PrefillSummary({
           <>
             {others.length > 0 && (
               <>
-                <h3>Also</h3>
+                <h3>Other notes</h3>
                 <ul className="prefill-summary__list">
                   {others.map((s, i) => (
                     <li key={`${s.key}-${i}`}>{s.text}</li>
