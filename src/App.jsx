@@ -1,12 +1,44 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pdf } from '@react-pdf/renderer';
 import OrderForm from './components/OrderForm.jsx';
 import OrderOfServicePDF from './pdf/OrderOfServicePDF.jsx';
 import { emptyState } from './data/emptyState.js';
-import { yearForDayMonth } from './prefill/sabbath.js';
+import { comingSabbath, yearForDayMonth } from './prefill/sabbath.js';
+import { usePrefillDraft } from './prefill/draft.js';
 
 export default function App() {
-  const [state, setState] = useState(() => emptyState());
+  const [sabbathIso] = useState(() => comingSabbath().iso);
+  const draft = usePrefillDraft({
+    build: __PREFILL__ ? 'cf' : 'pages',
+    sabbathIso,
+    initialState: emptyState(),
+  });
+  const { form: state, setForm: setState, applyPrefill } = draft;
+  // Status, notices and sources for the summary UI (Unit 10).
+  const [prefillInfo, setPrefillInfo] = useState({ status: __PREFILL__ ? 'loading' : 'off', notices: [], sources: null });
+
+  useEffect(() => {
+    if (!__PREFILL__) return undefined;
+    let cancelled = false;
+    import('./prefill/run.js')
+      .then((m) => m.loadPrefill({ base: import.meta.env.BASE_URL, now: new Date() }))
+      .then((result) => {
+        if (cancelled) return;
+        if (result.prefill) applyPrefill(result.prefill);
+        setPrefillInfo({
+          status: result.status,
+          notices: result.prefill?.notices ?? [],
+          sources: result.prefill?.sources ?? null,
+          error: result.error,
+        });
+      })
+      .catch((error) => {
+        if (!cancelled) setPrefillInfo({ status: 'network', notices: [], sources: null, error });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyPrefill]);
   const [generating, setGenerating] = useState(false);
 
   async function handleGenerate() {
@@ -37,6 +69,11 @@ export default function App() {
         setState={setState}
         onGenerate={handleGenerate}
         generating={generating}
+        flags={draft.flags}
+        suggestions={draft.suggestions}
+        prefill={prefillInfo}
+        onApplySuggestion={draft.applySuggestion}
+        onDismissFlag={draft.dismissFlag}
       />
     </div>
   );

@@ -5,7 +5,9 @@ import HymnsSection from './HymnsSection.jsx';
 import ChildrensStorySection from './ChildrensStorySection.jsx';
 import { MONTHS } from '../data/keys.js';
 
-export default function OrderForm({ state, setState, onGenerate, generating }) {
+// flags, suggestions and prefill are for the summary and flag UI (Unit 10); unused until then.
+// eslint-disable-next-line no-unused-vars
+export default function OrderForm({ state, setState, onGenerate, generating, flags, suggestions, prefill, onApplySuggestion, onDismissFlag }) {
   function updateDate(patch) {
     setState({ ...state, date: { ...state.date, ...patch } });
   }
