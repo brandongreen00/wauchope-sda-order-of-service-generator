@@ -147,7 +147,7 @@ describe('app states', () => {
     expect(live().textContent).toContain('Prefill result: Prefilled from the 12 Dec bulletin');
   });
 
-  it('restored draft: shows when it was typed', async () => {
+  it('restored draft: shows when it was saved', async () => {
     const key = `${DRAFT_PREFIX}cf:`;
     const { emptyState } = await import('../../src/data/emptyState.js');
     const { comingSabbath } = await import('../../src/prefill/sabbath.js');
@@ -155,7 +155,7 @@ describe('app states', () => {
     form.people.av = 'Typed Tom';
     localStorage.setItem(key + comingSabbath().iso, JSON.stringify({ v: 1, savedAt: Date.now() - 1000, form, prefilled: {}, dismissed: {}, flags: {} }));
     await renderApp(ok(prefill({ values: {} })));
-    expect(live().textContent).toMatch(/Restored what you typed on \w{3} \d{1,2}:\d{2} (am|pm)/);
+    expect(live().textContent).toMatch(/Restored your saved form from \w{3} \d{1,2}:\d{2} (am|pm)/);
     expect(screen.getByLabelText('AV')).toHaveValue('Typed Tom');
   });
 });

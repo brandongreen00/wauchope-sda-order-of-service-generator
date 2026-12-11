@@ -151,7 +151,7 @@ export default function PrefillSummary({
     <section className="prefill-summary" aria-label="Prefill">
       <div role="status" className="prefill-summary__live">
         {restoredAt ? (
-          <p className="prefill-summary__restored">Restored what you typed on {arrivedTime(restoredAt)}</p>
+          <p className="prefill-summary__restored">Restored your saved form from {arrivedTime(restoredAt)}</p>
         ) : null}
         {finished ? <span className="sr-only">Prefill result: {primary.line}</span> : null}
       </div>
