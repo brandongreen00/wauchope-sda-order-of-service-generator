@@ -91,13 +91,13 @@ The agent sets these on the Worker with `wrangler secret put`: ACCESS_TEAM_DOMAI
 ### 4. The deploy workflow's keys
 
 1. Cloudflare dashboard, My Profile, API Tokens, Create Token, Create Custom Token.
-2. Permissions: Account, Workers Scripts, Edit. Zone, Workers Routes, Edit. Account, Workers KV Storage, Edit. Nothing for DNS or Access.
+2. Permissions: Account, Workers Scripts, Edit. Account, Workers KV Storage, Edit. Account, Account Settings, Read. Zone, Workers Routes, Edit. Zone, Zone, Read. Nothing for DNS or Access: the `worship.brandongreen.app` custom domain already exists, and a deploy that keeps it needs only Workers Scripts.
 3. Resources: this account only, and the brandongreen.app zone only.
 4. Set an expiry date (and put a reminder in your calendar to renew it).
-5. GitHub repo, Settings, Secrets and variables, Actions, add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (your account ID, on the dashboard's right-hand side).
+5. GitHub repo, Settings, Secrets and variables, Actions, add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (your account ID, on the dashboard's right-hand side). Also add `PRIVACY_DENYLIST`, the contents of the git-ignored `test/fixtures-private/denylist.txt`, so the workflow's privacy check uses the real list.
 6. Optional: make a GitHub environment called `production` with you as a required reviewer, and add `environment: production` to the job in `.github/workflows/deploy-cloudflare.yml`. Every deploy then waits for your approval.
 
-The workflow deploys on every push to main, after the tests and the privacy check pass.
+The workflow deploys on every push to main, after the tests and the privacy check pass. It starts working once this branch is merged to main and the secrets above exist; until then deploys are done by hand with `npx wrangler deploy`. Pushes to other branches never deploy.
 
 ### Live checks
 
