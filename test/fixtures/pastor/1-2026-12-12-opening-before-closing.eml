@@ -1,0 +1,71 @@
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=church.example.org header.s=sel1;
+	dmarc=pass header.from=church.example.org
+From: Dan Whitlock <pastor@church.example.org>
+To: owner@example.org
+Cc: member1@example.net, member2@example.net, member3@example.net
+Subject: Fairhaven worship details | Sabbath 12 December
+Date: Thu, 10 Dec 2026 22:56:41 +0000
+Message-ID: <pastor-20261210-1@church.example.org>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="----=_Part_pastor1_example"
+X-Fixture-Envelope-To: intake@example.org
+
+------=_Part_pastor1_example
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hi team,
+
+Thanks for helping with the service this Sabbath, 12 December, at Fairhaven. Here are the worship details:
+
+Sermon: After the Amen
+
+  * Opening: #286 Wonderful Words of Life
+  * Before the sermon: #590 Trust and Obey
+  * Closing: #518 Standing on the Promises
+
+Happy to tell a children’s story.
+
+Blessings,
+
+Desmond Whitlock
+
+PASTOR
+Fairhaven | Riverbend
+Seventh-day Adventist Church - Example Conference
+M 0400 555 010
+FAIRHAVEN : 1 Example Road (cnr Sample Street), EXAMPLETON, NSW 2000. | RIVERBEND : 2 Sample Drive, RIVERTON, NSW 2001.
+
+Website<https://example.org/church> | Facebook<https://example.org/facebook> | Instagram<https://example.org/instagram> | NorthPoint<https://example.org/northpoint>
+www.fairhaven.example.org <https://www.fairhaven.example.org/> | riverbend.example.org<https://riverbend.example.org/>
+
+[https://example.org/signature/images/symbol_white.png]<https://example.org/church>
+
+This communication and any attachments are intended solely for the named recipient(s). It may contain information that is confidential or privileged. If you are not the intended recipient, please delete it and tell the sender; any other use or copying is not permitted. (Example disclaimer text for test fixtures.)
+------=_Part_pastor1_example
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><head><meta charset=3D"utf-8"></head><body>
+<div style=3D"font-family: Calibri, sans-serif; font-size: 11pt;">
+<p>Hi team,</p>
+<p>Thanks for helping with the service this Sabbath, 12 December, at Fairha=
+ven. Here are the worship details:</p>
+<p>Sermon: After the Amen</p>
+<ul>
+<li>Opening: #286 Wonderful Words of Life</li>
+<li>Before the sermon: #590 Trust&nbsp;and&nbsp;Obey</li>
+<li>Closing: #518 Standing on the Promises</li>
+</ul>
+<p>Happy to tell a children=E2=80=99s story.</p>
+<p>Blessings,</p>
+<p>Desmond Whitlock</p>
+<p><b>PASTOR</b><br>Fairhaven | Riverbend<br>Seventh-day Adventist Church -=
+ Example Conference<br>M 0400 555 010</p>
+<p style=3D"font-size: 9pt;">This communication and any attachments are int=
+ended solely for the named recipient(s). (Example disclaimer text for test =
+fixtures.)</p>
+</div>
+</body></html>
+------=_Part_pastor1_example--

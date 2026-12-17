@@ -13,15 +13,15 @@ const OrderOfServicePDF = (await import('../src/pdf/OrderOfServicePDF.jsx')).def
 const state = {
   date: { day: '23', month: 'May' },
   people: {
-    av: 'Marlon & Caleb',
-    pianist: 'Jenna',
-    songTeam: 'Brandon, Kelly, Jayvee',
+    av: 'Jules & Kai',
+    pianist: 'Avery',
+    songTeam: 'Blake, Corin, Dana',
   },
   classes: {
-    frontOfChurch: 'David',
-    backOfChurch: 'Rex',
-    seekersHall: 'Rod',
-    threeAngels: 'Alex',
+    frontOfChurch: 'Ellis',
+    backOfChurch: 'Finley',
+    seekersHall: 'Gray',
+    threeAngels: 'Harper',
   },
   praiseWorship: [
     { id: 'pw1', number: 526, title: 'Because He Lives', key: 'E', modulation: null },

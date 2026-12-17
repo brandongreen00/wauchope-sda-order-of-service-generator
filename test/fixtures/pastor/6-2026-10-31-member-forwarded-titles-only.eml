@@ -1,0 +1,54 @@
+Authentication-Results: mx.cloudflare.net;
+	dkim=pass header.d=church.example.org header.s=sel1;
+	dmarc=pass header.from=church.example.org
+From: Dan Whitlock <pastor@church.example.org>
+To: owner@example.org, rosalind@members.example.net, member2@example.net, member6@example.net
+Subject: FW: Hymns for Church this week
+Date: Wed, 28 Oct 2026 04:52:32 +0000
+Message-ID: <pastor-20261028-6@church.example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+X-Fixture-Envelope-To: intake@example.org
+
+Hi team, please note the below for this weeks service.
+
+Thank you Rosalind.
+
+Blessings,
+Desmond Whitlock
+pastor
+Fairhaven | Riverbend
+Seventh-day Adventist Church - Example Conference
+M 0400 555 010
+FAIRHAVEN : 1 Example Road (cnr Sample Street), EXAMPLETON, NSW 2000. | RIVERBEND : 2 Sample Drive, RIVERTON, NSW 2001.
+Website<https://example.org/church> | Facebook<https://example.org/facebook> | Instagram<https://example.org/instagram> | NorthPoint<https://example.org/northpoint>
+www.fairhaven.example.org <https://www.fairhaven.example.org/> | riverbend.example.org<https://riverbend.example.org/>
+[https://example.org/signature/images/symbol_white.png]<https://example.org/church>
+This communication and any attachments are intended solely for the named recipient(s). It may contain information that is confidential or privileged. If you are not the intended recipient, please delete it and tell the sender; any other use or copying is not permitted. (Example disclaimer text for test fixtures.)
+
+From: rosalind@members.example.net <rosalind@members.example.net>
+Sent: Wednesday, 28 October 2026 2:04 PM
+To: Dan Whitlock <pastor@church.example.org>
+Subject: Hymns for Church this week
+
+CAUTION: External email
+Dear Dan,
+                 I am doing my testimony for the sermon this week.
+Below are the Hymns that I am using,
+
+Hymn 1. "Does Jesus Care"
+
+Main prayer
+
+Hymn 2 "Onward Christian Soldiers"
+
+Sermon: Rosalind Fairweather
+
+Hymn 3 Creation Song....“Seven C's of History" Sung by Tilly with helpers then the congregation stand and sing the song together.
+
+Benediction
+
+Blessings
+
+Rosalind Fairweather

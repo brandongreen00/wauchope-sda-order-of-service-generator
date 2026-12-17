@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Privacy check
+        run: npm run check:privacy
+        env:
+          # Empty on fork PRs, where the check runs its generic rules only.
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+      # Production dependencies only: the dev-tool advisories (vite 5, vitest 3) can
+      # only be cleared by moving to Vite 6+ / Node 22, which is a separate change.
+      - run: npm audit --omit=dev --audit-level=high
