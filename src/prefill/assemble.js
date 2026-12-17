@@ -71,10 +71,10 @@ export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) 
         worships.push({ item, read });
         continue;
       }
-      if (item.kind === 'pastor') {
-        unreadable.push('pastor');
-        continue;
-      }
+      // A pastor email with nothing worship-related in it (a prayer meeting
+      // reminder, an agenda) is skipped quietly. A genuine parse failure was
+      // reported above.
+      if (item.kind === 'pastor') continue;
     }
     ignored.push(item);
   }

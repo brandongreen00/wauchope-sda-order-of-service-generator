@@ -18,9 +18,10 @@ const ROSTER = ['people.av', 'people.pianist', 'people.songTeam', 'classes.front
 const FALLBACK = { kind: 'fallback', text: "From last week's bulletin — may change" };
 const kinds = (r) => r.notices.map((n) => n.kind);
 
-let b1212, b1205, pastor1, pastor2, pastor4, pastor5, pastor6, fwdBulletin, fwdPastor;
+let prayerTonight, b1212, b1205, pastor1, pastor2, pastor4, pastor5, pastor6, fwdBulletin, fwdPastor;
 beforeAll(async () => {
-  [b1212, b1205, pastor1, pastor2, pastor4, pastor5, pastor6, fwdBulletin, fwdPastor] = await Promise.all([
+  [prayerTonight, b1212, b1205, pastor1, pastor2, pastor4, pastor5, pastor6, fwdBulletin, fwdPastor] = await Promise.all([
+    load('pastor/negative-prayer-meeting-tonight.eml'),
     load('bulletins/2026-12-12.eml'),
     load('bulletins/2026-12-05.eml'),
     load('pastor/1-2026-12-12-opening-before-closing.eml'),
@@ -246,6 +247,22 @@ describe('forwards and errors', () => {
     });
     expect(r.notices).toContainEqual({ kind: 'ignoredForward', text: "A forwarded email wasn't a bulletin or worship email" });
     expect(r.values['people.av']).toBe('Sloane & Uma');
+  });
+
+  it('skips a pastor email that is not about worship, without a notice', () => {
+    const r = assemblePrefill({
+      items: [item('p', 'pastor', aedt('2026-12-14', 12), prayerTonight), item('b', 'bulletin', aedt('2026-12-09', 20), b1212), item('w', 'pastor', aedt('2026-12-09', 21), pastor1)],
+      now: aedt('2026-12-10'),
+      matcher,
+    });
+    expect(kinds(r)).not.toContain('unreadable');
+    expect(kinds(r)).not.toContain('ignoredForward');
+    expect(r.sources.worship.id).toBe('w');
+    expect(r.sources.otherWorship).toEqual([]);
+    expect(r.values['hymns.closing.number']).toBe(518);
+    // On its own it leaves nothing but the usual "no worship email" notice.
+    const alone = assemblePrefill({ items: [item('p', 'pastor', aedt('2026-12-09', 12), prayerTonight)], now: aedt('2026-12-10'), matcher });
+    expect(kinds(alone)).toEqual(['noBulletin', 'noWorship']);
   });
 
   it('notes an unreadable email and still applies the others', () => {

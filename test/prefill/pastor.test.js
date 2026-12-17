@@ -118,7 +118,7 @@ describe('forwarded fixtures', () => {
 });
 
 describe('not worship emails', () => {
-  it.each(['pastor/negative-prayer-meeting.eml', 'pastor/negative-business-meeting.eml'])('%s', async (f) => {
+  it.each(['pastor/negative-prayer-meeting.eml', 'pastor/negative-prayer-meeting-tonight.eml', 'pastor/negative-business-meeting.eml'])('%s', async (f) => {
     const r = await read(f);
     expect(r.isWorship).toBe(false);
     expect(r.hymns).toEqual({ postOffering: null, beforeSermon: null, closing: null });
