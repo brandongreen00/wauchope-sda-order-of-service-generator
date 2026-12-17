@@ -57,4 +57,10 @@ describe('build variants', () => {
       expect(js).not.toContain('postal-mime');
     }
   });
+
+  it('only the Cloudflare build has the Refresh button', () => {
+    const REFRESH = 'Reading emails';
+    for (const js of jsFiles(pagesDir)) expect(js).not.toContain(REFRESH);
+    expect(jsFiles(cfDir).some((js) => js.includes(REFRESH))).toBe(true);
+  });
 });

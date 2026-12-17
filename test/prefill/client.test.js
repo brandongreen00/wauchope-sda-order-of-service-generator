@@ -207,3 +207,81 @@ describe('saved emails that cannot be read', () => {
     expect(r.prefill.notices.some((n) => n.kind === 'unreadable')).toBe(true);
   });
 });
+
+describe('progress', () => {
+  const base = '/order-of-service-generator/';
+  const hymns = ['hymns.json', () => json([{ number: 305, title: 'Trust and Obey' }])];
+  const ID3 = 'c'.repeat(64);
+  const record = () => {
+    const events = [];
+    const onProgress = (e) => events.push({ ...e });
+    return { events, onProgress };
+  };
+
+  it('reports checking, listing, reading with a tick per email, then filling', async () => {
+    const { events, onProgress } = record();
+    const f = router([
+      ['api/ping', () => json({ ok: true })],
+      ['api/emails/', () => raw(eml('x'))],
+      ['api/emails', () => list([entry(ID1), entry(ID2), entry(ID3, 'bulletin')])],
+      hymns,
+    ]);
+    const r = await loadPrefill({ base, now: NOW, fetchImpl: f, onProgress });
+    expect(events.map((e) => e.stage)).toEqual(['checking', 'listing', 'reading', 'reading', 'reading', 'reading', 'filling']);
+    expect(events.filter((e) => e.stage === 'reading').map((e) => [e.done, e.total])).toEqual([[0, 3], [1, 3], [2, 3], [3, 3]]);
+    expect(events.at(-1)).toEqual({ stage: 'filling', done: 3, total: 3 });
+    expect(r.emailIds).toHaveLength(3);
+  });
+
+  it('ticks as each parallel fetch finishes, not in list order', async () => {
+    const { events, onProgress } = record();
+    const gates = {};
+    const wait = (id) => new Promise((resolve) => { gates[id] = () => resolve(raw(eml(id))); });
+    const f = router([
+      ['api/ping', () => json({ ok: true })],
+      [`api/emails/${ID1}`, () => wait('one')],
+      [`api/emails/${ID2}`, () => wait('two')],
+      ['api/emails', () => list([entry(ID1), entry(ID2)])],
+      hymns,
+    ]);
+    const p = loadPrefill({ base, now: NOW, fetchImpl: f, onProgress });
+    await vi.waitFor(() => expect(Object.keys(gates)).toHaveLength(2));
+    expect(events.filter((e) => e.stage === 'reading').map((e) => e.done)).toEqual([0]);
+    gates.two();
+    await vi.waitFor(() => expect(events.filter((e) => e.stage === 'reading').map((e) => e.done)).toEqual([0, 1]));
+    expect(events.some((e) => e.stage === 'filling')).toBe(false);
+    gates.one();
+    await p;
+    expect(events.filter((e) => e.stage === 'reading').map((e) => e.done)).toEqual([0, 1, 2]);
+  });
+
+  it('counts an email that cannot be fetched as finished', async () => {
+    const { events, onProgress } = record();
+    const f = router([
+      ['api/ping', () => json({ ok: true })],
+      ['api/emails/', () => ({ ok: false, status: 500, type: 'basic', headers: new Headers() })],
+      ['api/emails', () => list([entry(ID1), entry(ID2)])],
+      hymns,
+    ]);
+    await loadPrefill({ base, now: NOW, fetchImpl: f, onProgress });
+    expect(events.filter((e) => e.stage === 'reading').map((e) => e.done)).toEqual([0, 1, 2]);
+  });
+
+  it('stops at the stage that failed', async () => {
+    const { events, onProgress } = record();
+    const r = await loadPrefill({ base, now: NOW, fetchImpl: router([['api/ping', () => json({ error: 'x' }, { ok: false, status: 401 })]]), onProgress });
+    expect(r.status).toBe('signedOut');
+    expect(events.map((e) => e.stage)).toEqual(['checking']);
+  });
+
+  it('a throwing listener does not break the load, and nothing fires after an abort', async () => {
+    const f = router([['api/ping', () => json({ ok: true })], ['api/emails', () => list([])], hymns]);
+    const r = await loadPrefill({ base, now: NOW, fetchImpl: f, onProgress: () => { throw new Error('boom'); } });
+    expect(r.status).toBe('empty');
+    const ctl = new AbortController();
+    ctl.abort();
+    const { events, onProgress } = record();
+    await loadPrefill({ base, now: NOW, fetchImpl: f, signal: ctl.signal, onProgress });
+    expect(events).toEqual([]);
+  });
+});
