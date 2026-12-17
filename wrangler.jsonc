@@ -14,7 +14,7 @@
   "preview_urls": false,
   // Not secret. "spike" stores everything sent to the secret address for 7 days; any other value (or none) applies the trust rule.
   // MUST be changed to "verified" here, in the repo, once the spike has run: every deploy overwrites a value edited in the dashboard.
-  "vars": { "INTAKE_MODE": "spike" },
+  "vars": { "INTAKE_MODE": "verified" },
   "observability": { "enabled": true },
   // Two exact routes: the bare path (redirected to the trailing slash) and everything under it.
   "routes": [
