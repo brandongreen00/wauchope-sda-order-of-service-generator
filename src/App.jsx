@@ -5,6 +5,7 @@ import OrderOfServicePDF from './pdf/OrderOfServicePDF.jsx';
 import { emptyState } from './data/emptyState.js';
 import { comingSabbath, yearForDayMonth } from './prefill/sabbath.js';
 import { usePrefillDraft } from './prefill/draft.js';
+import PrefillRefresh from './components/PrefillRefresh.jsx';
 
 export default function App() {
   const [sabbathIso] = useState(() => comingSabbath().iso);
@@ -19,6 +20,7 @@ export default function App() {
   const [loadTick, setLoadTick] = useState(0);
   const [highlight, setHighlight] = useState(() => new Set());
   const seen = useRef(null);
+  const knownIds = useRef(null); // ids of the emails the last load saw, to count what a refresh finds new
   const highlightTimer = useRef(null);
 
   useEffect(() => {
@@ -29,6 +31,7 @@ export default function App() {
       .then((m) => m.loadPrefill({ base: import.meta.env.BASE_URL, now: new Date(), signal: controller.signal }))
       .then((result) => {
         if (cancelled || result.status === 'aborted') return;
+        if (result.emailIds) knownIds.current = new Set(result.emailIds);
         if (result.prefill) applyPrefill(result.prefill);
         setPrefillInfo({
           status: result.status,
@@ -66,6 +69,26 @@ export default function App() {
     setPrefillInfo({ status: 'loading', notices: [], sources: null });
     setLoadTick((n) => n + 1);
   }, []);
+
+  // A Refresh runs the same load again and goes through the same never-overwrite merge:
+  // what differs from the typed form comes back as an "Apply" suggestion. Returns how many
+  // emails are new since the last load (null when there was no earlier load to compare with).
+  const handleRefreshResult = useCallback(
+    (result) => {
+      if (result.prefill) applyPrefill(result.prefill);
+      setPrefillInfo({
+        status: result.status,
+        notices: result.prefill?.notices ?? [],
+        sources: result.prefill?.sources ?? null,
+        error: result.error,
+      });
+      if (!result.emailIds) return null;
+      const before = knownIds.current;
+      knownIds.current = new Set(result.emailIds);
+      return before ? result.emailIds.filter((id) => !before.has(id)).length : null;
+    },
+    [applyPrefill],
+  );
 
   const { clearDraft } = draft;
   const handleClearDraft = useCallback(() => {
@@ -118,6 +141,7 @@ export default function App() {
           restoredAt={draft.restoredAt}
           appPath={import.meta.env.BASE_URL}
           onRetry={retry}
+          refresh={__PREFILL__ ? <PrefillRefresh base={import.meta.env.BASE_URL} onResult={handleRefreshResult} /> : null}
           onClearDraft={handleClearDraft}
           onApplySuggestion={draft.applySuggestion}
           onDismissFlag={draft.dismissFlag}

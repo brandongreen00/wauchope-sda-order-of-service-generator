@@ -151,6 +151,7 @@ export default function PrefillSummary({
   suggestions = [],
   restoredAt = null,
   onRetry,
+  refresh = null,
   onApplySuggestion,
 }) {
   const [open, setOpen] = useState(false);
@@ -217,6 +218,7 @@ export default function PrefillSummary({
           </div>
         ) : null}
       </div>
+      {refresh && finished ? refresh : null}
       <div id={panelId} className="prefill-summary__panel" hidden={!open}>
         {open && (
           <>

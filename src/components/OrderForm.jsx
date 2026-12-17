@@ -35,6 +35,7 @@ export default function OrderForm({
   onApplySuggestion,
   onDismissFlag,
   onRetry,
+  refresh = null,
   onClearDraft,
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
@@ -55,6 +56,7 @@ export default function OrderForm({
         suggestions={suggestions}
         restoredAt={restoredAt}
         onRetry={onRetry}
+        refresh={refresh}
         onApplySuggestion={onApplySuggestion}
       />
 

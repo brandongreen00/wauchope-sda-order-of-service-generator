@@ -8,6 +8,10 @@ import { assemblePrefill } from './assemble.js';
 // session answers with a redirect to the login page, which counts as signed out.
 // Every request has a deadline; a timeout counts as a network failure (Retry).
 // An external AbortSignal cancels everything in flight and nothing is applied.
+// onProgress({ stage, done, total }) is told how far a load has got: 'checking'
+// (the ping), 'listing' (the email list), 'reading' (done of total emails
+// fetched and parsed, ticking as each parallel fetch finishes) and 'filling'
+// (assembling the prefill). It never fires after an abort.
 
 const USEFUL_KINDS = new Set(['bulletin', 'pastor', 'forward']);
 const MAX_EMAILS = 12;
@@ -86,10 +90,22 @@ export async function loadPrefill({
   fetchImpl = (...a) => fetch(...a),
   signal,
   timeoutMs = REQUEST_TIMEOUT_MS,
+  onProgress,
 } = {}) {
+  const progress = (stage, done = 0, total = 0) => {
+    if (!onProgress || signal?.aborted) return;
+    try {
+      onProgress({ stage, done, total });
+    } catch {
+      // A broken listener must not break the load.
+    }
+  };
+
   let list;
   try {
+    progress('checking');
     await getJson(fetchImpl, `${base}api/ping`, signal, timeoutMs);
+    progress('listing');
     list = await getJson(fetchImpl, `${base}api/emails`, signal, timeoutMs);
   } catch (err) {
     if (err instanceof Aborted) return { status: 'aborted' };
@@ -114,11 +130,13 @@ export async function loadPrefill({
   }
 
   const items = [];
+  let finished = 0;
+  progress('reading', 0, emails.length);
   try {
     const results = await Promise.all(
       emails.map(async (e) => {
         try {
-          return await timed(signal, timeoutMs, async (s) => {
+          const got = await timed(signal, timeoutMs, async (s) => {
             const r = await fetchImpl(`${base}api/emails/${encodeURIComponent(e.id)}`, sameOrigin(s));
             checkAuth(r);
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -132,9 +150,12 @@ export async function loadPrefill({
             if (parsed?.error) failed = true;
             return { id: e.id, kind: e.kind, receivedAt: e.receivedAt, parsed };
           });
+          progress('reading', ++finished, emails.length);
+          return got;
         } catch (err) {
           if (err instanceof SignedOut || err instanceof Aborted) throw err;
           failed = true;
+          progress('reading', ++finished, emails.length);
           return null;
         }
       }),
@@ -146,13 +167,15 @@ export async function loadPrefill({
     return { status: 'network', error: err };
   }
 
+  progress('filling', emails.length, emails.length);
   const prefill = assemblePrefill({ items, now, matcher });
-  if (!list?.emails?.length) return { status: 'empty', prefill };
+  const emailIds = emails.map((e) => e.id);
+  if (!list?.emails?.length) return { status: 'empty', prefill, emailIds };
   if (emails.length > 0 && items.length === 0) {
     // Emails are saved but none could be fetched: say so instead of "No emails received yet".
     prefill.notices = prefill.notices.filter((n) => n.kind !== 'nothingSaved');
     prefill.notices.push({ kind: 'unreadable', text: "Couldn't read any of the saved emails" });
-    return { status: 'partial', prefill };
+    return { status: 'partial', prefill, emailIds };
   }
-  return { status: failed ? 'partial' : 'ok', prefill };
+  return { status: failed ? 'partial' : 'ok', prefill, emailIds };
 }

@@ -56,6 +56,7 @@ The six formats of pastor worship email (origin requirements appendix), signed
 Negatives (a pastor email with no worship details; the readers must find nothing):
 
 - `negative-prayer-meeting.eml`
+- `negative-prayer-meeting-tonight.eml` ("Prayer Meeting Tonight at 7:15 pm")
 - `negative-business-meeting.eml` (mentions "Hymn practice" in passing)
 
 ## forwarded/ (class: forward)

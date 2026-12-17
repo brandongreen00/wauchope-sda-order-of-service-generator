@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, 'fixtures');
-const DIRS = { bulletins: 5, pastor: 8, forwarded: 3, rejected: 5 };
+const DIRS = { bulletins: 5, pastor: 9, forwarded: 3, rejected: 5 };
 
 /** Minimal split of a raw message into unfolded header lines and body. Real parsing comes later. */
 function split(raw) {
