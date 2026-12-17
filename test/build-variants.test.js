@@ -40,10 +40,10 @@ describe('build variants', () => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
   });
 
-  it('cf build references assets under /order-of-service-generator/', () => {
+  it('cf build references assets at the root', () => {
     const html = readFileSync(join(cfDir, 'index.html'), 'utf8');
-    expect(html).toContain('/order-of-service-generator/assets/');
-    expect(html).not.toContain('/wauchope-sda-order-of-service-generator/');
+    expect(html).toContain('"/assets/');
+    expect(html).not.toContain('order-of-service-generator');
   });
 
   it('Pages build references assets under the Pages base', () => {

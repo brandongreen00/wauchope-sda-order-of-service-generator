@@ -22,7 +22,7 @@ const list = (emails) => json({ emails });
 const entry = (id, kind = 'pastor') => ({ id, kind, receivedAt: '2026-12-09T00:00:00Z', subject: 's', date: null });
 
 describe('loadPrefill', () => {
-  const base = '/order-of-service-generator/';
+  const base = '/';
   const run = (fetchImpl) => loadPrefill({ base, now: NOW, fetchImpl });
   const hymns = ['hymns.json', () => json([{ number: 305, title: 'Trust and Obey' }])];
 
@@ -77,7 +77,7 @@ describe('loadPrefill', () => {
 });
 
 describe('timeouts and cancelling', () => {
-  const base = '/order-of-service-generator/';
+  const base = '/';
   const hymns = ['hymns.json', () => json([{ number: 305, title: 'Trust and Obey' }])];
   const hang = () => new Promise(() => {});
   afterEach(() => vi.useRealTimers());
@@ -178,7 +178,7 @@ describe('timeouts and cancelling', () => {
 });
 
 describe('saved emails that cannot be read', () => {
-  const base = '/order-of-service-generator/';
+  const base = '/';
   const hymns = ['hymns.json', () => json([{ number: 305, title: 'Trust and Obey' }])];
   const run = (fetchImpl) => loadPrefill({ base, now: NOW, fetchImpl });
 
@@ -209,7 +209,7 @@ describe('saved emails that cannot be read', () => {
 });
 
 describe('progress', () => {
-  const base = '/order-of-service-generator/';
+  const base = '/';
   const hymns = ['hymns.json', () => json([{ number: 305, title: 'Trust and Obey' }])];
   const ID3 = 'c'.repeat(64);
   const record = () => {

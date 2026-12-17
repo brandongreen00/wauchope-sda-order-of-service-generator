@@ -67,19 +67,18 @@ The agent reads the logs and fills in the findings below.
 
 ## Part 2: the app behind Access
 
-This puts the app at brandongreen.app/order-of-service-generator, behind a Cloudflare sign-in that only your Gmail can pass. The Worker also checks the sign-in itself, so a mistake in the Access settings still keeps strangers out.
+This puts the app at worship.brandongreen.app, behind a Cloudflare sign-in that only your Gmail can pass. The Worker also checks the sign-in itself, so a mistake in the Access settings still keeps strangers out.
 
-### 1. A placeholder DNS record
+### 1. DNS
 
-1. Cloudflare dashboard, the brandongreen.app zone, DNS, Records, Add record.
-2. Type AAAA, Name `@`, IPv6 address `100::`, Proxy status = Proxied (orange cloud). Save.
+`wrangler deploy` makes the `worship` record and its certificate itself, because `wrangler.jsonc` names worship.brandongreen.app as a custom domain. Nothing to add by hand for it.
 
-This points nowhere real. It only makes Cloudflare route requests for the domain through the Worker.
+The old address, brandongreen.app/order-of-service-generator, only redirects (301) to the new one. For that the zone keeps a placeholder record: Cloudflare dashboard, the brandongreen.app zone, DNS, Records, type AAAA, Name `@`, IPv6 address `100::`, Proxy status = Proxied (orange cloud). It points nowhere real; it only makes Cloudflare route requests for the apex through the Worker. Any other path on brandongreen.app answers 404.
 
 ### 2. The Access application
 
 1. Cloudflare dashboard, Zero Trust, Access, Applications, Add an application, Self-hosted.
-2. Domain: brandongreen.app. Path: `order-of-service-generator`.
+2. Domain: worship.brandongreen.app, no path. Add it as a second hostname on the existing application (its AUD tag stays the same, so no secret changes) before deploying the move, and remove the old brandongreen.app path from the application once the redirect is live: Access would otherwise answer the old address with its own sign-in page, and the Worker's 301 (sent without any sign-in check) would never be reached.
 3. Policy: action Allow, rule Emails = your Gmail address. Nothing else.
 4. Login method: One-time PIN only.
 5. Session duration: 1 month.
@@ -102,16 +101,16 @@ The workflow deploys on every push to main, after the tests and the privacy chec
 
 ### Live checks
 
-On 11 December 2026, the [private app](https://brandongreen.app/order-of-service-generator/) went live from the feature branch through Wrangler. A separate owner-only Allow policy inherits the application's one-month session and uses One-time PIN. The SSH policy is unchanged.
+On 11 December 2026, the private app went live at brandongreen.app/order-of-service-generator (it has since moved to [worship.brandongreen.app](https://worship.brandongreen.app/)), from the feature branch through Wrangler. A separate owner-only Allow policy inherits the application's one-month session and uses One-time PIN. The SSH policy is unchanged.
 
 The first sign-in returned 403 because the browser came back from the Access domain. The [Worker](../worker/index.js) now allows a cross-site top-level GET of the app page to reach JWT validation. The [regression tests](../test/worker/paths.test.js) cover the return from Access, a missing token, and refusal of cross-site API, asset, iframe and POST requests.
 
 Chrome loaded the signed-in form and downloaded a one-page landscape A4 PDF with two copies at desktop width and at 390 px. The console showed no CSP errors. A physical phone, live response headers and session expiry still need separate checks. The local Worker tests checked the headers. Email intake remains in sample mode pending forwarded messages.
 
 - [x] Signed out, the bare path, app page, built script, deep path, hymn list, ping and email endpoints all returned 302 to the same Access application.
-- [ ] `/order-of-service-generatorX` and `/order-of-service-generator-old` should return 404. Both returned 522 from the placeholder origin outside the two Worker routes. Neither served the app or any data.
+- [ ] After the move to worship.brandongreen.app: `https://brandongreen.app/order-of-service-generator/x?a=1` returns 301 to `https://worship.brandongreen.app/x?a=1`, with no sign-in. Other paths on brandongreen.app (for example `/order-of-service-generatorX`) return 404 or, outside the two Worker routes, 522 from the placeholder origin; neither serves the app or any data.
 - [x] Cloudflare reports the Worker's `workers.dev` subdomain and preview URLs disabled.
-- [ ] Signed in, the app loads and `curl -I https://brandongreen.app/order-of-service-generator/` with your sign-in cookie, or the browser's Network tab, shows `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`.
+- [ ] Signed in, the app loads and `curl -I https://worship.brandongreen.app/` with your sign-in cookie, or the browser's Network tab, shows `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cross-Origin-Opener-Policy: same-origin`.
 - [ ] Signed in on the phone and on the PC: fill in a service, press Generate PDF, and the PDF downloads. Open the browser console (PC) and confirm there are no Content Security Policy errors. If the PDF fails with a "worker-src" or "script-src" error, tell the agent; the policy needs one more allowance.
 - [ ] After the session ends (or after clearing cookies), the app reports being signed out instead of showing an error.
 

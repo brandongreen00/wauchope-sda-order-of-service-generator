@@ -36,6 +36,13 @@ npm run build      # outputs to dist/
 npm run preview    # serves the built dist/ for sanity checking
 ```
 
+## The private Cloudflare copy
+
+A second build (`npm run build:cf`) is served by a Cloudflare Worker at
+<https://worship.brandongreen.app/>, behind a sign-in, with email prefill. The old
+address, brandongreen.app/order-of-service-generator, redirects (301) to it. See
+[`docs/cloudflare-setup.md`](./docs/cloudflare-setup.md).
+
 ## Re-scraping the hymn list
 
 The Seventh-day Adventist Hymnal (1985) entries are already bundled at

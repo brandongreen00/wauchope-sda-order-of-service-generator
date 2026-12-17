@@ -13,7 +13,7 @@ async function sign({ key = pair.privateKey, kid = 'k1', alg = 'RS256', aud = AU
   if (iat) jwt.setIssuedAt();
   return jwt.sign(key);
 }
-const req = (token) => new Request('https://x.test/order-of-service-generator/', { headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} });
+const req = (token) => new Request('https://x.test/', { headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} });
 
 beforeAll(async () => {
   pair = await generateKeyPair('RS256');
@@ -74,7 +74,7 @@ describe('verifyAccess', () => {
   });
   it('reads the token only from the Cf-Access-Jwt-Assertion header', async () => {
     const t = await sign();
-    const r = new Request('https://x.test/order-of-service-generator/', { headers: { Authorization: `Bearer ${t}`, Cookie: `CF_Authorization=${t}` } });
+    const r = new Request('https://x.test/', { headers: { Authorization: `Bearer ${t}`, Cookie: `CF_Authorization=${t}` } });
     expect((await verifyAccess(r, env, { getKey })).ok).toBe(false);
   });
 });

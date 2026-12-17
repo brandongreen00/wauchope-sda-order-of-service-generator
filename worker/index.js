@@ -1,7 +1,7 @@
 // Spike: records what real forwarded mail looks like (headers, auth results) before the
 // real intake is built. Secrets expected: INBOUND_ADDRESS, OWNER_ADDRESS. KV binding: MAIL.
 import { verifyAccess } from './access.js';
-import { PREFIX, classifyPath, jsonResponse, withSecurityHeaders } from './routing.js';
+import { PREFIX, LEGACY_HOST, classifyPath, legacyRedirectTarget, jsonResponse, withSecurityHeaders } from './routing.js';
 import { handleApi } from './api.js';
 import { handleVerifiedEmail, GOOGLE_CONFIRM } from './intake.js';
 import { parseRawHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
@@ -19,16 +19,19 @@ const domainOf = (addr) => (typeof addr === 'string' && addr.includes('@') ? add
 
 /**
  * The web handler. `verify` is injectable so tests need no network; production uses verifyAccess.
- * Order: path guard, cross-site refusal, sign-in check, API, assets.
+ * Order: old-address redirect, path guard, cross-site refusal, sign-in check, API, assets.
  */
 export function createFetchHandler({ verify = verifyAccess } = {}) {
   return async function fetch(request, env) {
     const url = new URL(request.url);
+    // The old address needs no sign-in: a redirect reveals nothing. Anything else on that host is 404.
+    if (url.hostname === LEGACY_HOST) {
+      const target = legacyRedirectTarget(url);
+      if (!target) return jsonResponse({ error: 'not_found' }, 404);
+      return withSecurityHeaders(new Response(null, { status: 301, headers: { Location: target } }), { json: true });
+    }
     const cls = classifyPath(url.pathname);
     if (cls.kind === 'reject') return jsonResponse({ error: 'not_found' }, 404);
-    if (cls.kind === 'redirect') {
-      return withSecurityHeaders(new Response(null, { status: 301, headers: { Location: `${PREFIX}/${url.search}` } }), { json: true });
-    }
     if (request.headers.get('Sec-Fetch-Site') === 'cross-site') {
       // Access redirects from its own domain after PIN verification. Only the
       // top-level app page can return this way, and it still needs a valid JWT.
