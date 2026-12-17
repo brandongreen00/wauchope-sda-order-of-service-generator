@@ -2,14 +2,15 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { generateKeyPair, SignJWT, exportJWK } from 'jose';
 import { createFetchHandler } from '../../worker/index.js';
 import worker from '../../worker/index.js';
+import { classifyPath, legacyRedirectTarget } from '../../worker/routing.js';
 
-const P = '/order-of-service-generator';
+const P = '';
 const navigation = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
 const call = async (path, { headers = {}, method = 'GET', ok = true, assets } = {}) => {
   const verify = vi.fn(async () => (ok ? { ok: true, email: 'o@example.org' } : { ok: false, reason: 'x' }));
   const ASSETS = { fetch: assets ?? vi.fn(async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })) };
   const handler = createFetchHandler({ verify });
-  const res = await handler(new Request(`https://brandongreen.app${path}`, { headers, method }), { ASSETS }, {});
+  const res = await handler(new Request(`https://worship.brandongreen.app${path}`, { headers, method }), { ASSETS }, {});
   return { res, verify, ASSETS };
 };
 const expectSecurityHeaders = (res) => {
@@ -22,8 +23,8 @@ const expectSecurityHeaders = (res) => {
 
 describe('path guard', () => {
   it.each([
-    `${P}X`, `${P}-old`, `${P}/%2e%2e/x`, `${P}/%2E%2e/x`, `${P}/%2F`, `${P}/a%5cb`, `${P}/a%2fb`,
-    `//order-of-service-generator/`, `${P}//x`, `/other`, '/', `/Order-Of-Service-Generator/`, `${P}/..%2f`,
+    `${P}/%2F`, `${P}/a%5cb`, `${P}/a%2fb`,
+    `//assets/x.js`, `${P}//x`, `${P}/..%2f`, `${P}/a%00b`,
   ])('404 for %s without checking sign-in', async (path) => {
     const { res, verify, ASSETS } = await call(path);
     expect(res.status).toBe(404);
@@ -32,11 +33,65 @@ describe('path guard', () => {
     expect(ASSETS.fetch).not.toHaveBeenCalled();
     expectSecurityHeaders(res);
   });
-  it('redirects the bare path to the trailing slash, keeping the query', async () => {
-    const { res } = await call(`${P}?a=1`);
+  // new URL() already folds /a/../b and /%2e%2e/x into a clean path before a request reaches the Worker; the guard still refuses them.
+  it.each(['/%2e%2e/x', '/%2E%2e/x', '/a/../b', '/a/%2e/b'])('classifyPath rejects %s', (path) => {
+    expect(classifyPath(path)).toEqual({ kind: 'reject' });
+  });
+  it('does not redirect on the app host: the old path is just a path there', async () => {
+    const { res } = await call('/order-of-service-generator/x');
+    expect(res.headers.get('Location')).toBeNull();
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('the old address redirects', () => {
+  const OLD = 'https://brandongreen.app';
+  const NEW = 'https://worship.brandongreen.app';
+  // Straight to the default export with no token and no ASSETS/KV: nothing may be touched.
+  const old = (path, init = {}) => worker.fetch(new Request(`${OLD}${path}`, init), { ASSETS: { fetch: vi.fn() } });
+  it.each([
+    ['/order-of-service-generator', `${NEW}/`],
+    ['/order-of-service-generator/', `${NEW}/`],
+    ['/order-of-service-generator?a=1', `${NEW}/?a=1`],
+    ['/order-of-service-generator/?from=login', `${NEW}/?from=login`],
+    ['/order-of-service-generator/assets/index-abc.js', `${NEW}/assets/index-abc.js`],
+    ['/order-of-service-generator/api/emails?x=1&y=2', `${NEW}/api/emails?x=1&y=2`],
+  ])('301 for %s to %s, without a sign-in', async (path, location) => {
+    const res = await old(path);
     expect(res.status).toBe(301);
-    expect(res.headers.get('Location')).toBe(`${P}/?a=1`);
+    expect(res.headers.get('Location')).toBe(location);
     expectSecurityHeaders(res);
+  });
+  it('redirects whatever the method and any cross-site header (a redirect reveals nothing)', async () => {
+    const res = await old('/order-of-service-generator/api/ping', { method: 'POST', headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    expect(res.status).toBe(301);
+    expect(res.headers.get('Location')).toBe(`${NEW}/api/ping`);
+  });
+  it('never calls the sign-in check or the assets', async () => {
+    const verify = vi.fn();
+    const ASSETS = { fetch: vi.fn() };
+    const handler = createFetchHandler({ verify });
+    const res = await handler(new Request(`${OLD}/order-of-service-generator/x`), { ASSETS }, {});
+    expect(res.status).toBe(301);
+    expect(verify).not.toHaveBeenCalled();
+    expect(ASSETS.fetch).not.toHaveBeenCalled();
+  });
+  it.each([
+    '/', '/other', '/order-of-service-generatorX', '/order-of-service-generator-old', '/Order-Of-Service-Generator/',
+    '/api/ping', '/assets/index-abc.js',
+    '/order-of-service-generator/%2e%2e/x', '/order-of-service-generator/a%2fb', '/order-of-service-generator//evil.example',
+  ])('404 JSON for %s on brandongreen.app', async (path) => {
+    const res = await old(path);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Location')).toBeNull();
+    expect(await res.json()).toEqual({ error: 'not_found' });
+    expectSecurityHeaders(res);
+  });
+  it('only sends people to the app host', () => {
+    for (const path of ['/order-of-service-generator/@evil.example', '/order-of-service-generator/\\evil.example', '/order-of-service-generator/.evil.example/x']) {
+      const target = legacyRedirectTarget(new URL(`${OLD}${path}`));
+      if (target) expect(new URL(target).origin).toBe(NEW);
+    }
   });
 });
 
@@ -116,7 +171,7 @@ describe('the real default export, with real sign-in checking', () => {
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e' }).setIssuer(TEAM).setAudience(AUD).setIssuedAt().setExpirationTime('10m').sign(privateKey);
     const ASSETS = { fetch: vi.fn(async () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })) };
     const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, ALLOWED_EMAILS: 'owner@example.org', ASSETS };
-    const get = (path, headers = {}) => worker.fetch(new Request(`https://brandongreen.app${path}`, { headers }), env);
+    const get = (path, headers = {}) => worker.fetch(new Request(`https://worship.brandongreen.app${path}`, { headers }), env);
     return { token, get, ASSETS };
   }
 

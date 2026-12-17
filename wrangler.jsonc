@@ -16,8 +16,10 @@
   // MUST be changed to "verified" here, in the repo, once the spike has run: every deploy overwrites a value edited in the dashboard.
   "vars": { "INTAKE_MODE": "verified" },
   "observability": { "enabled": true },
-  // Two exact routes: the bare path (redirected to the trailing slash) and everything under it.
+  // The app is the root of worship.brandongreen.app (a custom domain: Cloudflare makes its DNS record and certificate).
+  // The two old-address routes stay only so the Worker can send a 301 from brandongreen.app/order-of-service-generator to it.
   "routes": [
+    { "pattern": "worship.brandongreen.app", "custom_domain": true },
     { "pattern": "brandongreen.app/order-of-service-generator", "zone_name": "brandongreen.app" },
     { "pattern": "brandongreen.app/order-of-service-generator/*", "zone_name": "brandongreen.app" }
   ],
@@ -25,7 +27,6 @@
   "assets": {
     "directory": "./dist-cf",
     "binding": "ASSETS",
-    "base_path": "/order-of-service-generator",
     "run_worker_first": true
   },
   "kv_namespaces": [

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createFetchHandler } from '../../worker/index.js';
 
-const P = '/order-of-service-generator';
+const P = '';
 const id = (c) => c.repeat(64);
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString();
 
@@ -18,7 +18,7 @@ function makeKv(entries = {}, { pages } = {}) {
 async function call(path, { env, ok = true, method = 'GET' } = {}) {
   const verify = vi.fn(async () => (ok ? { ok: true, email: 'o@example.org' } : { ok: false, reason: 'x' }));
   const handler = createFetchHandler({ verify });
-  const res = await handler(new Request(`https://brandongreen.app${path}`, { method }), { ASSETS: { fetch: vi.fn() }, ...env }, {});
+  const res = await handler(new Request(`https://worship.brandongreen.app${path}`, { method }), { ASSETS: { fetch: vi.fn() }, ...env }, {});
   return { res, verify };
 }
 const meta = (kind, days, subject = 's') => ({ body: `raw-${subject}`, metadata: { kind, receivedAt: iso(days), subject, date: 'd' } });
