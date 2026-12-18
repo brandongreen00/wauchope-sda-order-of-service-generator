@@ -5,8 +5,11 @@ import Icon from './Icon.jsx';
 // what its items do: each item is { id, label, icon, Panel, props }, and choosing one opens its
 // Panel in a dialog (the Panel gets { ...props, onClose }). With no items there is no button.
 // Items come from src/menu/items.js; a new feature adds its entry there.
+//
+// openRequest ({ id }, a new object each time) opens that item's panel from elsewhere in the app,
+// as Send does for Sending when there is nobody to send to. An id with no item is ignored.
 
-export default function SettingsMenu({ items = [] }) {
+export default function SettingsMenu({ items = [], openRequest = null }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(null); // the item whose panel is showing
   const button = useRef(null);
@@ -35,6 +38,13 @@ export default function SettingsMenu({ items = [] }) {
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, [open, closeMenu]);
+
+  useEffect(() => {
+    const item = openRequest && items.find((i) => i.id === openRequest.id);
+    if (!item) return;
+    setOpen(false);
+    setActive(item);
+  }, [openRequest]); // only a new request opens a panel, not a change of items
 
   // The dialog: focus it when it opens.
   useEffect(() => {

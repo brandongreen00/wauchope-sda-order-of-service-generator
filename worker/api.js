@@ -1,11 +1,14 @@
-// The email API (JSON, never redirects). Reached only after the Access token check.
+// The API (JSON, never redirects): the saved emails, and sending (see send.js). Reached only after the Access token check.
 import { PREFIX, jsonResponse } from './routing.js';
+import { handleMe, handleSend } from './send.js';
 
 const WINDOW_MS = 21 * 24 * 3600 * 1000;
 const MAX_PAGES = 3;
 const ID = /^[0-9a-f]{64}$/;
 
-export async function handleApi(path, request, env, auth) {
+export async function handleApi(path, request, env, auth, deps = {}) {
+  if (path === `${PREFIX}/api/me`) return handleMe(request, env, auth);
+  if (path === `${PREFIX}/api/send`) return handleSend(request, env, auth, deps.send);
   if (request.method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405, { Allow: 'GET' });
   const base = `${PREFIX}/api/emails`;
   if (path === base) return listEmails(env);

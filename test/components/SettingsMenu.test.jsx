@@ -96,4 +96,16 @@ describe('SettingsMenu', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it("opens an item's panel on request from elsewhere in the app, and ignores an unknown id", () => {
+    const { rerender } = render(<SettingsMenu items={ITEMS} openRequest={null} />);
+    rerender(<SettingsMenu items={ITEMS} openRequest={{ id: 'nothing' }} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<SettingsMenu items={ITEMS} openRequest={{ id: 'two' }} />);
+    expect(screen.getByRole('dialog', { name: 'Second thing' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<SettingsMenu items={ITEMS} openRequest={{ id: 'two' }} />);
+    expect(screen.getByRole('dialog', { name: 'Second thing' })).toBeInTheDocument();
+  });
 });

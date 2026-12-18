@@ -3,9 +3,11 @@ import { pdf } from '@react-pdf/renderer';
 import OrderForm from './components/OrderForm.jsx';
 import OrderOfServicePDF from './pdf/OrderOfServicePDF.jsx';
 import { emptyState } from './data/emptyState.js';
-import { comingSabbath, yearForDayMonth } from './prefill/sabbath.js';
+import { comingSabbath } from './prefill/sabbath.js';
 import { usePrefillDraft } from './prefill/draft.js';
 import PrefillRefresh from './components/PrefillRefresh.jsx';
+import SendPanel from './components/SendPanel.jsx';
+import { pdfFileName, serviceDateIso } from './pdf/naming.js';
 import SettingsMenu from './components/SettingsMenu.jsx';
 
 export default function App() {
@@ -24,6 +26,8 @@ export default function App() {
   const knownIds = useRef(null); // ids of the emails the last load saw, to count what a refresh finds new
   const highlightTimer = useRef(null);
   const [menuItems, setMenuItems] = useState([]);
+  const [menuRequest, setMenuRequest] = useState(null); // { id }: open that ⋮ item's panel
+  const openSendSettings = useCallback(() => setMenuRequest({ id: 'sending' }), []);
 
   // The ⋮ menu's items (Cloudflare build only): the Pages build never loads src/menu.
   useEffect(() => {
@@ -113,13 +117,17 @@ export default function App() {
   }, [clearDraft, retry]);
   const [generating, setGenerating] = useState(false);
 
+  // The PDF of the form as it is now, for Generate and for Send.
+  async function buildPdf() {
+    const blob = await pdf(<OrderOfServicePDF state={state} />).toBlob();
+    return { blob, fileName: pdfFileName(state.date), date: serviceDateIso(state.date) };
+  }
+
   async function handleGenerate() {
     setGenerating(true);
     try {
-      const blob = await pdf(<OrderOfServicePDF state={state} />).toBlob();
+      const { blob, fileName } = await buildPdf();
       const url = URL.createObjectURL(blob);
-      const year = yearForDayMonth(state.date.day, state.date.month);
-      const fileName = `Order of Service - ${state.date.day} ${state.date.month} ${year}.pdf`;
       const a = document.createElement('a');
       a.href = url;
       a.download = fileName;
@@ -135,7 +143,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="masthead">
-        {__PREFILL__ && <SettingsMenu items={menuItems} />}
+        {__PREFILL__ && <SettingsMenu items={menuItems} openRequest={menuRequest} />}
         <div className="masthead__inner">
           <p className="masthead__eyebrow">Wauchope SDA Church</p>
           <h1 className="masthead__title">Order of Service</h1>
@@ -158,6 +166,7 @@ export default function App() {
           appPath={import.meta.env.BASE_URL}
           onRetry={retry}
           refresh={__PREFILL__ ? <PrefillRefresh base={import.meta.env.BASE_URL} onResult={handleRefreshResult} /> : null}
+          send={__PREFILL__ ? <SendPanel base={import.meta.env.BASE_URL} buildPdf={buildPdf} onOpenSettings={openSendSettings} /> : null}
           onClearDraft={handleClearDraft}
           onApplySuggestion={draft.applySuggestion}
           onDismissFlag={draft.dismissFlag}

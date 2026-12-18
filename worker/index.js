@@ -19,10 +19,11 @@ const redactLocalParts = (s) =>
 const domainOf = (addr) => (typeof addr === 'string' && addr.includes('@') ? addr.slice(addr.lastIndexOf('@') + 1).toLowerCase() : null);
 
 /**
- * The web handler. `verify` is injectable so tests need no network; production uses verifyAccess.
+ * The web handler. `verify` (and `send`, the sender's fetch and clock) are injectable so tests need no network;
+ * production uses verifyAccess and the global fetch.
  * Order: old-address redirect, path guard, cross-site refusal, sign-in check, API, assets.
  */
-export function createFetchHandler({ verify = verifyAccess } = {}) {
+export function createFetchHandler({ verify = verifyAccess, send } = {}) {
   return async function fetch(request, env) {
     const url = new URL(request.url);
     // The old address needs no sign-in: a redirect reveals nothing. Anything else on that host is 404.
@@ -49,7 +50,7 @@ export function createFetchHandler({ verify = verifyAccess } = {}) {
     if (cls.path.startsWith(apiPrefix)) {
       if (cls.path === `${apiPrefix}ping`) return jsonResponse({ ok: true });
       if (isNotifyPath(cls.path)) return handleNotifyApi(cls.path, request, env, auth);
-      return handleApi(cls.path, request, env, auth);
+      return handleApi(cls.path, request, env, auth, { send });
     }
     return withSecurityHeaders(await env.ASSETS.fetch(request));
   };

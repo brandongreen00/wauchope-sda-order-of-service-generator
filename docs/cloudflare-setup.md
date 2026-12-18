@@ -168,6 +168,26 @@ An ordinary week writes about 10 KV keys (each accepted email, each notification
 
 The Worker logs one line per check (`notify-ready`, `notify-friday`, or `...-error`) without email addresses or push endpoints. `npx wrangler tail` shows them live.
 
+## Part 4: sending the order of service
+
+The Cloudflare copy has a Send button beside Generate PDF (the GitHub Pages copy has none of it). The ⋮ menu's Sending item opens Sending settings, saved on each device: how Send works (From the app, Share from phone, or Both, the default), your name, the reply address (it starts as your sign-in email) and up to 10 recipients. From the app, the browser builds the PDF and the Worker emails it, through Resend, to the list in one email, with Reply-To set to your reply address. Share from phone opens the phone's share sheet with the PDF (a browser that can't share files downloads it instead). Both sends from the app and offers Share too, and shares by itself if the send fails.
+
+### What the Worker needs
+
+- **RESEND_API_KEY** (secret): already set on the Worker. Without it sending stays off: the Send button shares instead and the Sending settings (still in the ⋮ menu, for how Share works) say sending isn't set up.
+- **SEND_FROM_LOCAL** and **SEND_FROM_DOMAIN** (vars in `wrangler.jsonc`, not secret): the From address is the two joined with an @, today `worship` at `send.brandongreen.app`, the domain verified in Resend. The email shows as "<your name or sign-in email> via Order of Service". They are two parts so no whole address sits in this public repo; change them in `wrangler.jsonc` (a dashboard edit is overwritten by the next deploy). Either missing also turns sending off.
+- **DEFAULT_RECIPIENTS** (secret, optional, yours to set): the recipients a device starts with until it saves a list of its own. Comma-separated. From the project folder on the PC: `npx wrangler secret put DEFAULT_RECIPIENTS`, then paste the addresses (for example `first@example.org,second@example.org`, with the real ones) at the prompt. It is never in the repo; the Worker hands it only to a signed-in allowed user, through `GET /api/me`. A device that has already saved its own list keeps it.
+
+### Limits
+
+The Worker accepts a send only from a signed-in allowed user, on the app's own page (same origin), with 1 to 10 valid recipients, one valid reply address and a PDF of at most 2 MB. Each user can send 20 emails a day (UTC); the count is one small KV key per user per day under `send-count:`, named with a hash of the email, written once per sent email and gone after two days. It never logs an address, a name or the PDF: a failed send logs only Resend's status and error name (`npx wrangler tail` shows them).
+
+### Checks after the deploy
+
+- [ ] On the PC: Sending settings shows your sign-in email as the reply address and, once DEFAULT_RECIPIENTS is set, the two recipients.
+- [ ] Send with a list of only your own address: the email arrives with the PDF, the subject reads "Order of Service — Sabbath <date>", and replying goes to your reply address.
+- [ ] On the phone: Share from phone opens the share sheet with the PDF; Both sends and offers Share instead.
+
 ## Inspecting what the Worker stored (from the PC)
 
 After `npx wrangler login` on the PC, these read the Worker's storage without opening the dashboard:
