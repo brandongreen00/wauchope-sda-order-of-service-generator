@@ -160,7 +160,7 @@ export function handleMe(request, env, auth) {
 }
 
 /** A same-origin POST from the app's own page: Origin must be this origin, and Sec-Fetch-Site (when sent) same-origin. */
-function fromOwnPage(request) {
+export function fromOwnPage(request) {
   const origin = request.headers.get('Origin');
   if (!origin || origin !== new URL(request.url).origin) return false;
   const site = request.headers.get('Sec-Fetch-Site');
