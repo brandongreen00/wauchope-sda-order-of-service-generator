@@ -94,4 +94,10 @@ describe('build variants', () => {
     expect(cf.some((js) => js.includes('app-menu'))).toBe(true);
     expect(cf.some((js) => js.includes('pushManager'))).toBe(true);
   });
+
+  it('only the Cloudflare build has the hymn history client', () => {
+    const MARK = 'api/history';
+    for (const js of jsFiles(pagesDir)) expect(js).not.toContain(MARK);
+    expect(jsFiles(cfDir).some((js) => js.includes(MARK))).toBe(true);
+  });
 });

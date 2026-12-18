@@ -35,6 +35,7 @@ export default function PraiseWorshipSection({ songs, kidsSong, onSongsChange, o
             srLabel={`Song ${i + 1}`}
             value={s}
             titlePlaceholder="Song title"
+            kind="pw"
             onChange={(next) => updateSong(s.id, next)}
             onRemove={() => removeSong(s.id)}
           />
@@ -52,6 +53,7 @@ export default function PraiseWorshipSection({ songs, kidsSong, onSongsChange, o
           value={kidsSong}
           onChange={onKidsSongChange}
           hideSearch
+          kind="kids"
         />
       </div>
     </section>

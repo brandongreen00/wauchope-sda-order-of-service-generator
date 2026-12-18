@@ -25,11 +25,15 @@ function server({ enabled = true, sendResult = () => json({ ok: true, id: 'i', s
 }
 const sends = (fetchImpl) => fetchImpl.mock.calls.filter(([u]) => u.endsWith('api/send'));
 const navShare = (share = vi.fn(async () => {})) => ({ canShare: vi.fn(() => true), share });
-const buildPdf = vi.fn(async () => ({ blob: new Blob(['%PDF-1.4 x'], { type: 'application/pdf' }), fileName: 'Order of Service - 19 December 2026.pdf', date: '2026-12-19' }));
+const SONGS = [
+  { slot: 'invocational', number: 1, title: 'Praise to the Lord' },
+  { slot: 'kids', number: null, title: 'Made up kids song' },
+];
+const buildPdf = vi.fn(async () => ({ blob: new Blob(['%PDF-1.4 x'], { type: 'application/pdf' }), fileName: 'Order of Service - 19 December 2026.pdf', date: '2026-12-19', songs: SONGS }));
 
-async function setup({ saved, nav = navShare(), fetchImpl = server(), onOpenSettings } = {}) {
+async function setup({ saved, nav = navShare(), fetchImpl = server(), onOpenSettings, saveHistory, build = buildPdf } = {}) {
   const storage = memoryStorage(saved);
-  render(<SendPanel base="/" buildPdf={buildPdf} storage={storage} nav={nav} fetchImpl={fetchImpl} onOpenSettings={onOpenSettings} />);
+  render(<SendPanel base="/" buildPdf={build} storage={storage} nav={nav} fetchImpl={fetchImpl} onOpenSettings={onOpenSettings} saveHistory={saveHistory} />);
   await waitFor(() => expect(fetchImpl).toHaveBeenCalledWith('/api/me', expect.anything()));
   await act(async () => {});
   return { storage, nav, fetchImpl };
@@ -279,5 +283,225 @@ describe('a press before the config has come', () => {
     });
     await act(async () => release());
     await screen.findByText('Send to 2 people?');
+  });
+});
+
+describe('saving the week to the hymn history', () => {
+  const SAVED = { date: '2026-12-19', songs: SONGS };
+  const SENT = 'Sent to 2 people.';
+  const FAILED = 'The hymn history wasn’t updated.';
+  const confirmSend = async () => {
+    await press(/^Send$/);
+    await act(async () => fireEvent.click(within(screen.getByRole('group', { name: 'Confirm sending' })).getByRole('button', { name: 'Send' })));
+  };
+  const okSave = () => vi.fn(async () => true);
+  const SHARE_ONLY = { mode: 'share', name: '', replyTo: null, recipients: null };
+
+  it('a send saves the week once, with the PDF’s date and songs, and the message stays plain', async () => {
+    const saveHistory = okSave();
+    await setup({ saveHistory });
+    await confirmSend();
+    await screen.findByText(SENT);
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    expect(saveHistory).toHaveBeenCalledWith(SAVED);
+    await act(async () => {});
+    expect(screen.getByText(SENT)).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+  });
+
+  it('a failed save adds a second sentence to the message', async () => {
+    const saveHistory = vi.fn(async () => false);
+    await setup({ saveHistory });
+    await confirmSend();
+    expect(await screen.findByText(`${SENT} ${FAILED}`)).toBeInTheDocument();
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('a save that throws or rejects counts as failed', async () => {
+    await setup({ saveHistory: vi.fn(() => { throw new Error('x'); }) });
+    await confirmSend();
+    expect(await screen.findByText(`${SENT} ${FAILED}`)).toBeInTheDocument();
+    cleanup();
+    await setup({ saveHistory: vi.fn(async () => { throw new Error('x'); }) });
+    await confirmSend();
+    expect(await screen.findByText(`${SENT} ${FAILED}`)).toBeInTheDocument();
+  });
+
+  it('shows Sent before a slow save finishes, then adds the sentence when it fails', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    await setup({ saveHistory });
+    await confirmSend();
+    expect(screen.getByText(SENT)).toBeInTheDocument(); // the save is still pending
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+    await act(async () => finish(false));
+    expect(screen.getByText(`${SENT} ${FAILED}`)).toBeInTheDocument();
+  });
+
+  it('a late failure does not touch a message that has since been dismissed or replaced', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    await setup({ saveHistory });
+    await confirmSend();
+    await press('Dismiss');
+    await act(async () => finish(false));
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('a failure that comes after the message was replaced by Share instead is still reported, and sharing again retries', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    const { nav } = await setup({ saveHistory });
+    await confirmSend();
+    await screen.findByText(SENT);
+    await press(/Share instead/); // skips the save: the same PDF is already being saved
+    expect(nav.share).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    await act(async () => finish(false));
+    expect(screen.getByText(`Shared. ${FAILED}`)).toBeInTheDocument();
+    saveHistory.mockImplementation(async () => true);
+    await press(/Share instead/); // the failed save is tried again
+    expect(saveHistory).toHaveBeenCalledTimes(2);
+    expect(saveHistory).toHaveBeenLastCalledWith(SAVED);
+    await act(async () => {});
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+  });
+
+  it('a failure after an error message replaced the success message is still reported', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    const share = vi.fn(async () => {
+      throw Object.assign(new Error('x'), { name: 'NotAllowedError' });
+    });
+    await setup({ saveHistory, nav: navShare(share) });
+    await confirmSend();
+    await screen.findByText(SENT);
+    await press(/Share instead/);
+    await screen.findByText(/tap Share PDF/);
+    await act(async () => finish(false));
+    expect(screen.getByText(new RegExp(`tap Share PDF.*${FAILED}`))).toBeInTheDocument();
+  });
+
+  it('a failure from an earlier press does not show on a later press’s message', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    await setup({ saveHistory, saved: SHARE_ONLY });
+    await press(/^Share$/);
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    saveHistory.mockImplementation(async () => true);
+    await press(/^Share$/);
+    await act(async () => finish(false));
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+  });
+
+  it('a send that fails saves nothing', async () => {
+    const saveHistory = okSave();
+    await setup({ saveHistory, fetchImpl: server({ sendResult: () => json({ error: 'provider_busy' }, 502) }), saved: { mode: 'app', name: '', replyTo: 'r@example.org', recipients: ['a@example.org'] } });
+    await confirmSend();
+    await screen.findByRole('alert');
+    expect(saveHistory).not.toHaveBeenCalled();
+  });
+
+  it('a share that goes ahead saves; a cancelled one does not', async () => {
+    const saveHistory = okSave();
+    const share = vi.fn(async () => {});
+    await setup({ saveHistory, nav: navShare(share), saved: SHARE_ONLY });
+    await press(/^Share$/);
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    expect(saveHistory).toHaveBeenCalledWith(SAVED);
+    cleanup();
+
+    const saveCancelled = okSave();
+    const cancel = vi.fn(async () => {
+      throw Object.assign(new Error('x'), { name: 'AbortError' });
+    });
+    await setup({ saveHistory: saveCancelled, nav: navShare(cancel), saved: SHARE_ONLY });
+    await press(/^Share$/);
+    await act(async () => {});
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(saveCancelled).not.toHaveBeenCalled();
+  });
+
+  it('a share that needs a tap saves nothing until the later tap shares', async () => {
+    const saveHistory = okSave();
+    const share = vi.fn(async () => {
+      throw Object.assign(new Error('x'), { name: 'NotAllowedError' });
+    });
+    await setup({ saveHistory, nav: navShare(share), saved: SHARE_ONLY });
+    await press(/^Share$/);
+    expect(screen.getByText(/tap Share PDF/)).toBeInTheDocument();
+    expect(saveHistory).not.toHaveBeenCalled();
+    share.mockResolvedValueOnce(undefined);
+    await press(/Share PDF/);
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('the download fallback of Send/Share saves', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const saveHistory = okSave();
+    await setup({ saveHistory, nav: {}, saved: SHARE_ONLY });
+    await press(/^Share$/);
+    expect(screen.getByText(/downloaded instead/)).toBeInTheDocument();
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('mode both: a failed send, then Share instead that succeeds, saves exactly once', async () => {
+    const saveHistory = okSave();
+    const fetchImpl = server({ sendResult: () => json({ error: 'send_failed' }, 502) });
+    const { nav } = await setup({ saveHistory, fetchImpl });
+    await confirmSend();
+    await waitFor(() => expect(nav.share).toHaveBeenCalledTimes(1));
+    await screen.findByText(/Shared\./);
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('a send, then Share instead of the same PDF, does not save it twice', async () => {
+    const saveHistory = okSave();
+    await setup({ saveHistory });
+    await confirmSend();
+    await screen.findByText(SENT);
+    await press(/Share instead/);
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('a form with no songs, or no valid date, saves nothing and shows no failure sentence', async () => {
+    for (const patch of [{ songs: [] }, { songs: undefined }, { date: null }]) {
+      const saveHistory = okSave();
+      const build = vi.fn(async () => ({ ...(await buildPdf()), ...patch }));
+      await setup({ saveHistory, build });
+      await confirmSend();
+      await screen.findByText(SENT);
+      await act(async () => {});
+      expect(saveHistory).not.toHaveBeenCalled();
+      expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('saves the songs from the PDF it built (one build), not a fresh read of the form', async () => {
+    const saveHistory = okSave();
+    let n = 0;
+    const build = vi.fn(async () => ({ ...(await buildPdf()), songs: [{ slot: 'closing', number: ++n, title: `Build ${n}` }] }));
+    await setup({ saveHistory, build });
+    await confirmSend();
+    await screen.findByText(SENT);
+    await press(/Share instead/);
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    expect(saveHistory).toHaveBeenCalledWith({ date: '2026-12-19', songs: [{ slot: 'closing', number: 1, title: 'Build 1' }] });
+  });
+
+  it('without a saveHistory prop (the Pages build, plain tests) nothing happens', async () => {
+    await setup();
+    await confirmSend();
+    expect(await screen.findByText(SENT)).toBeInTheDocument();
   });
 });

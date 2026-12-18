@@ -188,6 +188,26 @@ The Worker accepts a send only from a signed-in allowed user, on the app's own p
 - [ ] Send with a list of only your own address: the email arrives with the PDF, the subject reads "Order of Service — Sabbath <date>", and replying goes to your reply address.
 - [ ] On the phone: Share from phone opens the share sheet with the PDF; Both sends and offers Share instead.
 
+## Part 5: hymn history
+
+The Cloudflare copy keeps one shared hymn history: for each service date, the songs sung and the slot each was in. Each filled song box shows when that song was last sung before the form's date (amber within 2 weeks, "Already in this service" for a repeat), and an empty song box lists overdue songs and a few never-sung hymns when tapped. The GitHub Pages copy has none of it.
+
+### Where it lives
+
+- One KV key, `hymn-history:v1`, in the existing `MAIL` namespace, with no expiry. It holds only dates, slots, hymn numbers and titles: no keys, no names, nothing about who saved a week.
+- `GET /api/history` reads it when the page opens; `PUT /api/history/<YYYY-MM-DD>` replaces one date after a send or share. Both are behind Access. Two saves in the same minute can, rarely, lose one; the next send of that date writes it again.
+
+### The first load
+
+The history from January 2024 to 26 September 2026 came from the Order of Service PDFs in the owner's Gmail. The PDFs, their list, the built `history.json` and the load report stay in `~/hymn-history-load/` on the owner's PC, outside this repo, because the sheets name church members. To rebuild from that folder: `npm run history:build -- <folder> [--existing <current.json>]` (dates already in the existing file win).
+
+### Back up and restore (from the PC)
+
+- Back up: `npx wrangler kv key get hymn-history:v1 --binding MAIL --remote > ~/hymn-history-load/backup-<date>.json`
+- Restore: `npx wrangler kv key put hymn-history:v1 --binding MAIL --remote --path ~/hymn-history-load/<file>.json`
+
+Never put either file in this repo.
+
 ## Inspecting what the Worker stored (from the PC)
 
 After `npx wrangler login` on the PC, these read the Worker's storage without opening the dashboard:
@@ -197,5 +217,6 @@ After `npx wrangler login` on the PC, these read the Worker's storage without op
 - List genuine mail once verified mode is on: `npx wrangler kv key list --binding MAIL --remote --prefix mail:`
 - Watch the Worker's log lines live (rejection reasons, spike header summaries): `npx wrangler tail`
 - List who has notifications on (hashes only) and the markers sent: `npx wrangler kv key list --binding MAIL --remote --prefix user:` and `--prefix sent:`
+- Count the services in the hymn history: `npx wrangler kv key get hymn-history:v1 --binding MAIL --remote | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(Object.keys(JSON.parse(s).services).length))"`
 
 Treat sample logs and KV metadata as private. The [sample handler](../worker/index.js) records the full From address. Keep those records out of the public repository.

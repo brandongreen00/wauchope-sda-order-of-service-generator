@@ -12,11 +12,20 @@ import { errorText, fetchSendConfig, newIdempotencyKey, sendFromApp, shareOrDown
 // this panel follows each save (subscribeSettings). onOpenSettings, when given, opens that item: a
 // Send with nobody to send to (or no valid reply address) asks for it.
 //
-// buildPdf() resolves to { blob, fileName, date } (date YYYY-MM-DD or null) for the form as it is now.
+// buildPdf() resolves to { blob, fileName, date, songs } (date YYYY-MM-DD or null; songs the form's
+// songs as { slot, number, title }, taken when the PDF was built) for the form as it is now.
+//
+// saveHistory({ date, songs }) -> Promise<boolean>, when given, records the week in the hymn history
+// after a send, a share, or the Send/Share button's download fallback (never after a cancelled share,
+// a share waiting for a tap, or a failed send). It runs after the success message is shown and is not
+// waited for; if it returns false the message gains a second sentence, whatever message is showing by
+// then (it stays until the next Send or Share press, or Dismiss). A failed save is not remembered as
+// done, so sharing the same PDF afterwards tries it again. Without saveHistory nothing is saved.
 
 const people = (n) => (n === 1 ? '1 person' : `${n} people`);
+const HISTORY_FAILED = ' The hymn history wasn’t updated.';
 
-export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImpl, onOpenSettings }) {
+export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImpl, onOpenSettings, saveHistory }) {
   const [saved, setSaved] = useState(() => loadSettings(storage));
   const [config, setConfig] = useState(null);
   const configPromise = useRef(null);
@@ -26,6 +35,10 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   const built = useRef(null);
   const sendKey = useRef(null);
   const alive = useRef(true);
+  const savedDoc = useRef(null); // the built PDF whose songs are saved (or being saved)
+  const run = useRef(0); // counts presses of Send/Share, so a save from an earlier press is ignored
+  const shown = useRef(false); // whether a message is showing (a dismissed one is not brought back)
+  const [historyFailed, setHistoryFailed] = useState(false); // the save failed: say so under any message
 
   useEffect(() => {
     alive.current = true;
@@ -51,7 +64,34 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   );
 
   const busy = phase === 'building' || phase === 'sending';
-  const say = (kind, text) => alive.current && setStatus(kind ? { kind, text } : null);
+  const say = (kind, text) => {
+    shown.current = Boolean(kind);
+    if (alive.current) setStatus(kind ? { kind, text } : null);
+  };
+
+  // Shows a success message, then saves doc's songs without waiting for it. A failed save adds a
+  // sentence under whatever message is showing then (not one that was dismissed). The same PDF is
+  // saved once, unless that save failed.
+  const sayAndSave = (kind, text, doc) => {
+    say(kind, text);
+    if (!saveHistory || !doc?.date || !doc.songs?.length || savedDoc.current === doc) return;
+    savedDoc.current = doc;
+    setHistoryFailed(false);
+    const thisRun = run.current;
+    let attempt;
+    try {
+      attempt = Promise.resolve(saveHistory({ date: doc.date, songs: doc.songs }));
+    } catch {
+      attempt = Promise.resolve(false);
+    }
+    attempt
+      .then((ok) => ok === true, () => false)
+      .then((ok) => {
+        if (ok) return;
+        if (savedDoc.current === doc) savedDoc.current = null; // a later share may try again
+        if (alive.current && run.current === thisRun && shown.current) setHistoryFailed(true);
+      });
+  };
 
   const share = async (prefix = '') => {
     const doc = built.current;
@@ -63,8 +103,8 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
       return;
     }
     setPhase(phase === 'sent' ? 'sent' : 'idle');
-    if (result === 'shared') say(prefix ? 'info' : 'ok', `${prefix}Shared.`);
-    else if (result === 'downloaded') say('info', `${prefix}Sharing isn’t available here, so the PDF was downloaded instead.`);
+    if (result === 'shared') sayAndSave(prefix ? 'info' : 'ok', `${prefix}Shared.`, doc);
+    else if (result === 'downloaded') sayAndSave('info', `${prefix}Sharing isn’t available here, so the PDF was downloaded instead.`, doc);
     else if (prefix) say('error', prefix.trim()); // cancelled or failed after a failed send: keep why
     else if (phase !== 'sent') say(null); // cancelled: nothing to say
   };
@@ -89,7 +129,10 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
 
   const start = async () => {
     if (busy) return;
+    run.current += 1;
+    setHistoryFailed(false);
     built.current = null;
+    savedDoc.current = null;
     sendKey.current = null;
     say(null);
     // A press before the config has come waits for it, so the server's defaults count.
@@ -117,23 +160,24 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
       say('error', 'The PDF couldn’t be made.');
       return;
     }
+    const doc = built.current;
     sendKey.current ??= newIdempotencyKey();
     setPhase('sending');
     say('info', `Sending to ${people(settings.recipients.length)}…`);
     const result = await sendFromApp({
       base,
-      blob: built.current.blob,
+      blob: doc.blob,
       to: settings.recipients,
       replyTo: settings.replyTo.trim(),
       name: settings.name.trim(),
-      date: built.current.date,
+      date: doc.date,
       idempotencyKey: sendKey.current,
       fetchImpl,
     });
     if (!alive.current) return;
     if (result.ok) {
       setPhase('sent');
-      say('ok', `Sent to ${people(result.sent)}.`);
+      sayAndSave('ok', `Sent to ${people(result.sent)}.`, doc);
       return;
     }
     if (mode === 'both') {
@@ -172,7 +216,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
         <div className={`send-panel__status send-panel__status--${status?.kind ?? 'info'}`}>
           <p role={status?.kind === 'error' ? 'alert' : 'status'} className="send-panel__text">
             {status?.kind === 'ok' ? <Icon name="checkCircle" /> : status?.kind === 'error' ? <Icon name="alert" /> : null}
-            <span>{status?.text}</span>
+            <span>{status ? status.text + (historyFailed ? HISTORY_FAILED : '') : null}</span>
           </p>
           <div className="send-panel__actions">
             {phase === 'ready' ? (
@@ -191,7 +235,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
               <button type="button" className="btn btn-sm" onClick={send}>Try again</button>
             ) : null}
             {!busy ? (
-              <button type="button" className="btn-icon send-panel__dismiss" aria-label="Dismiss" onClick={() => { setPhase('idle'); say(null); }}>
+              <button type="button" className="btn-icon send-panel__dismiss" aria-label="Dismiss" onClick={() => { setPhase('idle'); setHistoryFailed(false); say(null); }}>
                 <Icon name="close" />
               </button>
             ) : null}

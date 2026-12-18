@@ -25,23 +25,27 @@ export default function HymnsSection({ value, onChange, fx }) {
           label="Invocational"
           value={value.invocational}
           onChange={(next) => update('invocational', next)}
+          kind="hymn"
         />
         <SongRow
           label="Hymn (post-offering)"
           value={value.postOffering}
           onChange={(next) => update('postOffering', next)}
+          kind="hymn"
           {...slotProps('postOffering')}
         />
         <SongRow
           label="Hymn (before sermon)"
           value={value.beforeSermon}
           onChange={(next) => update('beforeSermon', next)}
+          kind="hymn"
           {...slotProps('beforeSermon')}
         />
         <SongRow
           label="Closing Hymn"
           value={value.closing}
           onChange={(next) => update('closing', next)}
+          kind="hymn"
           {...slotProps('closing')}
         />
       </div>

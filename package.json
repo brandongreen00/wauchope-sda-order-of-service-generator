@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:privacy": "node scripts/check-privacy.mjs",
+    "history:build": "node scripts/hymn-history/build.mjs",
     "vapid:keys": "node scripts/generate-vapid-keys.mjs"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "cheerio": "^1.0.0",
     "happy-dom": "^21.0.4",
+    "pdfjs-dist": "^6.5.438",
     "vite": "^5.4.11",
     "vitest": "^3.2.7",
     "wrangler": "^4.173.1"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pdf } from '@react-pdf/renderer';
 import OrderForm from './components/OrderForm.jsx';
 import OrderOfServicePDF from './pdf/OrderOfServicePDF.jsx';
@@ -9,6 +9,11 @@ import PrefillRefresh from './components/PrefillRefresh.jsx';
 import SendPanel from './components/SendPanel.jsx';
 import { pdfFileName, serviceDateIso } from './pdf/naming.js';
 import SettingsMenu from './components/SettingsMenu.jsx';
+import { HymnHistoryContext } from './history/context.js';
+import { createMatcher, loadHymnal } from './prefill/hymnal.js';
+import { duplicatesInForm, indexHistory, songsFromForm } from './history/songs.js';
+
+const HYMNAL_WAIT_MS = 5000; // the longest a PDF build waits for the history modules and hymnal
 
 export default function App() {
   const [sabbathIso] = useState(() => comingSabbath().iso);
@@ -68,6 +73,46 @@ export default function App() {
     };
   }, [applyPrefill, loadTick]);
 
+  // The hymn history (Cloudflare build only). history/client.js comes in by dynamic import, so the
+  // Pages build has no history API code; history/songs.js is imported statically (SongRow and
+  // SuggestionList use it in both builds).
+  // loadModules() resolves to { client, hymnal, matcher } (hymnal and matcher null when the hymnal
+  // can't be loaded) and is shared by the effect below and buildPdf, so a Send or Share pressed while
+  // things are still loading waits for it (up to HYMNAL_WAIT_MS) instead of building an empty
+  // snapshot. It rejects when client.js can't be loaded; the next call tries again.
+  const modulesRef = useRef(null);
+  const loadModules = useCallback(() => {
+    if (!__PREFILL__) return Promise.resolve(null);
+    modulesRef.current ??= (async () => {
+      const [client, hymnal] = await Promise.all([import('./history/client.js'), loadHymnal().catch(() => null)]);
+      const catalogue = Array.isArray(hymnal) ? hymnal : null;
+      return { client, hymnal: catalogue, matcher: catalogue ? createMatcher(catalogue) : null };
+    })().catch((error) => {
+      modulesRef.current = null;
+      throw error;
+    });
+    return modulesRef.current;
+  }, []);
+
+  // `tools` is { client, matcher, hymnal, doc }: set as soon as the modules and hymnal are in,
+  // with doc null until the history has been read (and still null when there is no usable history).
+  // The history is read once when the page opens (Refresh does not re-read it).
+  const [tools, setTools] = useState(null);
+  useEffect(() => {
+    if (!__PREFILL__) return undefined;
+    let cancelled = false;
+    (async () => {
+      const mods = await loadModules();
+      if (cancelled) return;
+      setTools({ ...mods, doc: null });
+      const doc = await mods.client.fetchHistory({ base: import.meta.env.BASE_URL });
+      if (!cancelled) setTools((t) => (t ? { ...t, doc } : t));
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loadModules]);
+
   // Fields prefill has just filled get a brief highlight (the class goes after about 2 s).
   useEffect(() => {
     const keys = Object.keys(prefilled);
@@ -117,11 +162,55 @@ export default function App() {
   }, [clearDraft, retry]);
   const [generating, setGenerating] = useState(false);
 
-  // The PDF of the form as it is now, for Generate and for Send.
+  // The history as the form sees it (see src/history/context.js), or null: no history (or one with
+  // no usable songs), no hymnal, or a form date that isn't a real date. The index only changes when the history loads.
+  const historyIndex = useMemo(
+    () => (tools?.doc && tools.matcher ? indexHistory(tools.doc, tools.matcher) : null),
+    [tools],
+  );
+  const serviceIso = serviceDateIso(state.date);
+  const historyValue = useMemo(
+    () =>
+      historyIndex && !historyIndex.isEmpty && serviceIso
+        ? {
+            index: historyIndex,
+            matcher: tools.matcher,
+            hymnal: tools.hymnal,
+            serviceIso,
+            form: state,
+            duplicates: duplicatesInForm(state, tools.matcher),
+          }
+        : null,
+    [historyIndex, tools, serviceIso, state],
+  );
+
+  // The PDF of the form as it is now, for Generate and for Send. `songs` is the form's songs at
+  // this same moment, for the hymn history. It waits for the history modules if they are still
+  // loading; the songs are the form's own even if they can't be loaded (then without titles filled in from numbers).
   async function buildPdf() {
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), HYMNAL_WAIT_MS);
+    });
+    const mods = await Promise.race([loadModules(), late]).catch(() => null);
+    clearTimeout(timer);
+    const songs = songsFromForm(state, mods?.matcher ?? null);
     const blob = await pdf(<OrderOfServicePDF state={state} />).toBlob();
-    return { blob, fileName: pdfFileName(state.date), date: serviceDateIso(state.date) };
+    return { blob, fileName: pdfFileName(state.date), date: serviceDateIso(state.date), songs };
   }
+
+  // Always there in the Cloudflare build: it imports the client itself (it needs no hymnal), and a
+  // module that won't load rejects, which SendPanel reports as a failed save.
+  const saveHistory = useMemo(
+    () =>
+      __PREFILL__
+        ? async ({ date, songs }) => {
+            const client = await import('./history/client.js');
+            return client.saveWeek({ base: import.meta.env.BASE_URL, date, songs });
+          }
+        : undefined,
+    [],
+  );
 
   async function handleGenerate() {
     setGenerating(true);
@@ -153,24 +242,26 @@ export default function App() {
         </div>
       </header>
       <main className="page">
-        <OrderForm
-          state={state}
-          setState={setState}
-          onGenerate={handleGenerate}
-          generating={generating}
-          flags={draft.flags}
-          suggestions={draft.suggestions}
-          prefill={prefillInfo}
-          highlight={highlight}
-          restoredAt={draft.restoredAt}
-          appPath={import.meta.env.BASE_URL}
-          onRetry={retry}
-          refresh={__PREFILL__ ? <PrefillRefresh base={import.meta.env.BASE_URL} onResult={handleRefreshResult} /> : null}
-          send={__PREFILL__ ? <SendPanel base={import.meta.env.BASE_URL} buildPdf={buildPdf} onOpenSettings={openSendSettings} /> : null}
-          onClearDraft={handleClearDraft}
-          onApplySuggestion={draft.applySuggestion}
-          onDismissFlag={draft.dismissFlag}
-        />
+        <HymnHistoryContext.Provider value={historyValue}>
+          <OrderForm
+            state={state}
+            setState={setState}
+            onGenerate={handleGenerate}
+            generating={generating}
+            flags={draft.flags}
+            suggestions={draft.suggestions}
+            prefill={prefillInfo}
+            highlight={highlight}
+            restoredAt={draft.restoredAt}
+            appPath={import.meta.env.BASE_URL}
+            onRetry={retry}
+            refresh={__PREFILL__ ? <PrefillRefresh base={import.meta.env.BASE_URL} onResult={handleRefreshResult} /> : null}
+            send={__PREFILL__ ? <SendPanel base={import.meta.env.BASE_URL} buildPdf={buildPdf} saveHistory={saveHistory} onOpenSettings={openSendSettings} /> : null}
+            onClearDraft={handleClearDraft}
+            onApplySuggestion={draft.applySuggestion}
+            onDismissFlag={draft.dismissFlag}
+          />
+        </HymnHistoryContext.Provider>
       </main>
     </div>
   );

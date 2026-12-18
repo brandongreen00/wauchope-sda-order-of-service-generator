@@ -121,3 +121,21 @@ describe('GET /api/emails/<id>', () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 });
+
+describe('history routes', () => {
+  it('route ahead of the GET-only guard: PUT on a history date is not refused as "GET only"', async () => {
+    const MAIL = { get: vi.fn(async () => null), put: vi.fn(), list: vi.fn() };
+    const verify = vi.fn(async () => ({ ok: true, email: 'o@example.org' }));
+    const handler = createFetchHandler({ verify });
+    const headers = { Origin: 'https://worship.brandongreen.app', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' };
+    const body = JSON.stringify({ songs: [{ slot: 'pw', number: 92, title: 'x' }] });
+    const res = await handler(new Request('https://worship.brandongreen.app/api/history/2026-12-19', { method: 'PUT', headers, body }), { ASSETS: { fetch: vi.fn() }, MAIL }, {});
+    expect(res.status).toBe(200);
+    expect(MAIL.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('GET /api/history reads only the history key, with no list call', async () => {
+    const { res } = await call('/api/history', { env: { MAIL: makeKv() } });
+    expect(res.status).toBe(200);
+  });
+});

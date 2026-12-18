@@ -27,7 +27,7 @@ export function loadHymnal(fetchImpl = fetch, base = import.meta.env.BASE_URL) {
 
 // Case, punctuation, apostrophes ("I'll" and "I’ll" alike), "Oh" for "O" and a
 // leading "The"/"A" do not count as differences.
-function normaliseTitle(s) {
+export function normaliseTitle(s) {
   const words = String(s ?? '')
     .toLowerCase()
     .replace(/['\u2018\u2019`]/g, '')
