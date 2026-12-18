@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEmail } from '../../src/prefill/mime.js';
 import { createMatcher } from '../../src/prefill/hymnal.js';
-import { assemblePrefill } from '../../src/prefill/assemble.js';
+import { assemblePrefill, worshipSubjectRank } from '../../src/prefill/assemble.js';
 
 const root = process.cwd();
 const matcher = createMatcher(JSON.parse(readFileSync(join(root, 'public/hymns.json'), 'utf8')));
@@ -320,5 +320,67 @@ describe('purity', () => {
     const b = assemblePrefill({ items, now: aedt('2026-12-10'), matcher });
     expect(b).toEqual(a);
     expect(JSON.stringify(items)).toBe(before);
+  });
+});
+
+describe('choosing the worship email by its subject', () => {
+  const withSubject = (parsed, subject, swap) => ({
+    ...parsed,
+    subject,
+    text: swap ? parsed.text.map((l) => l.replace('#518 Standing on the Promises', '#286 Wonderful Words of Life')) : parsed.text,
+  });
+
+  it('ranks subjects: worship details, then worship, then anything else, and never a newsletter', () => {
+    expect(worshipSubjectRank('Fairhaven worship details | Sabbath 12 December')).toBe(3);
+    expect(worshipSubjectRank('Re: Fwd: Fairhaven Worship Details')).toBe(3);
+    expect(worshipSubjectRank('FHSDA - Worship service 26th September')).toBe(2);
+    expect(worshipSubjectRank('FHSDA 17th October')).toBe(1);
+    expect(worshipSubjectRank('')).toBe(1);
+    expect(worshipSubjectRank('Fairhaven Seventh-day Adventist Church Weekly church-family newsletter')).toBe(0);
+    expect(worshipSubjectRank('Worship News Letter')).toBe(0);
+  });
+
+  it('never uses a later newsletter, even when its body reads as worship', () => {
+    const newsletter = withSubject(pastor1, 'Fairhaven Seventh-day Adventist Church Weekly church-family newsletter', true);
+    const r = assemblePrefill({
+      items: [item('p', 'pastor', aedt('2026-12-09', 9), pastor1), item('n', 'pastor', aedt('2026-12-10', 9), newsletter)],
+      now: aedt('2026-12-10', 12),
+      matcher,
+    });
+    expect(r.sources.worship.id).toBe('p');
+    expect(r.values['hymns.closing.number']).toBe(518);
+    expect(r.sources.otherWorship).toEqual([]);
+    expect(kinds(r)).not.toContain('unreadable');
+  });
+
+  it('a newsletter alone gives no worship email', () => {
+    const newsletter = withSubject(pastor1, 'Weekly church-family newsletter');
+    const r = assemblePrefill({ items: [item('n', 'pastor', aedt('2026-12-09', 9), newsletter)], now: aedt('2026-12-10'), matcher });
+    expect(r.sources.worship).toBeNull();
+    expect(kinds(r)).toContain('noWorship');
+  });
+
+  it('keeps the earlier "worship details" email over a later one with a weaker subject', () => {
+    const later = withSubject(pastor1, 'FHSDA 12th December', true);
+    const r = assemblePrefill({
+      items: [item('p', 'pastor', aedt('2026-12-08', 9), pastor1), item('l', 'pastor', aedt('2026-12-09', 9), later)],
+      now: aedt('2026-12-10'),
+      matcher,
+    });
+    expect(r.sources.worship.id).toBe('p');
+    expect(r.values['hymns.closing.number']).toBe(518);
+    expect(r.sources.otherWorship.map((o) => o.id)).toEqual(['l']);
+  });
+
+  it('takes a later email whose subject is a closer match', () => {
+    const earlier = withSubject(pastor1, 'FHSDA 12th December');
+    const later = withSubject(pastor1, 'Fairhaven worship details | Sabbath 12 December', true);
+    const r = assemblePrefill({
+      items: [item('e', 'pastor', aedt('2026-12-08', 9), earlier), item('w', 'pastor', aedt('2026-12-09', 9), later)],
+      now: aedt('2026-12-10'),
+      matcher,
+    });
+    expect(r.sources.worship.id).toBe('w');
+    expect(r.values['hymns.closing.number']).toBe(286);
   });
 });

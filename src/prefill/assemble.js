@@ -27,6 +27,20 @@ function addFlag(flags, path, flag) {
   (flags[path] ??= []).push(flag);
 }
 
+/**
+ * How strongly an email's subject says "worship email". 0 means never use it
+ * (a newsletter mentions hymns and worship in passing and is not the plan).
+ * 3: "worship details", 2: "worship" anywhere else, 1: anything else (the
+ * body alone decided it is about worship).
+ */
+export function worshipSubjectRank(subject) {
+  const s = String(subject ?? '').toLowerCase();
+  if (/news\s*letter/.test(s)) return 0;
+  if (/worship\s+details/.test(s)) return 3;
+  if (/\bworship\b/.test(s)) return 2;
+  return 1;
+}
+
 export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) {
   const sabbath = comingSabbath(now);
   const nowMs = now.getTime();
@@ -66,6 +80,8 @@ export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) 
       }
     }
     if (item.kind === 'pastor' || item.kind === 'forward') {
+      // A newsletter is never the worship email, whatever its body says.
+      if (worshipSubjectRank(item.parsed.subject) === 0) continue;
       const read = readWorshipEmail(item.parsed, matcher);
       if (read.isWorship) {
         worships.push({ item, read });
@@ -128,7 +144,9 @@ export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) 
       if (dayNumber(sydneyDateParts(new Date(t))) < sundayN) return false;
       return read.sabbathDate == null || read.sabbathDate.iso === sabbath.iso;
     })
-    .sort(newestFirst);
+    // The subject decides first: a later email only replaces an earlier one
+    // when its subject looks at least as much like the worship details.
+    .sort((a, b) => worshipSubjectRank(b.item.parsed.subject) - worshipSubjectRank(a.item.parsed.subject) || newestFirst(a, b));
   if (applicable.length) {
     const { item, read } = applicable[0];
     for (const slot of SLOTS) {
