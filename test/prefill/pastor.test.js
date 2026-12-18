@@ -268,3 +268,41 @@ describe.skipIf(!existsSync(PRIVATE))('readWorshipEmail: private real emails', (
     });
   }
 });
+
+describe('a backup hymn and the "before the pastoral prayer" label', () => {
+  const lines = [
+    'Hi team,',
+    'Thanks for helping with the service tomorrow, 12 December. I am happy to take the children s story.',
+    'Opening: #499 What a Friend We Have in Jesus',
+    'Before the pastoral prayer: #478 Sweet Hour of Prayer',
+    'Closing: #284 For You I Am Praying',
+    'If #284 isn t familiar enough for the congregation to sing confidently, please use',
+    '#545 Saviour, Like a Shepherd Lead Us instead, including verse 2.',
+    'Blessings,',
+  ];
+
+  it('puts the labelled middle hymn before the sermon and keeps the backup out of the slots', () => {
+    const r = make(lines, 'Fairhaven worship details | Sabbath 12 December');
+    expect(slotNums(r)).toEqual([499, 478, 284]);
+    expect(r.flags.hymns).toBeUndefined();
+  });
+
+  it('flags the hymn the backup would replace', () => {
+    const r = make(lines, 'Fairhaven worship details | Sabbath 12 December');
+    const closing = r.flags['hymns.closing'] ?? [];
+    expect(closing.some((f) => f.kind === 'uncertain' && /#545/.test(f.text) && /backup/.test(f.text))).toBe(true);
+    expect(r.flags['hymns.beforeSermon']).toBeUndefined();
+  });
+
+  it('flags the whole list when the backup names no hymn it replaces', () => {
+    const r = make(['Opening: #499', 'Middle hymn: #478', 'Closing: #284', 'Thanks so much.', 'Or #545 instead if you prefer.']);
+    expect(slotNums(r)).toEqual([499, 478, 284]);
+    expect((r.flags.hymns ?? []).some((f) => /#545/.test(f.text))).toBe(true);
+  });
+
+  it('a backup straight after a hymn flags that hymn', () => {
+    const r = make(['Opening: #499', 'Middle hymn: #478', 'Closing: #284', 'Or #545 instead if you prefer.']);
+    expect(slotNums(r)).toEqual([499, 478, 284]);
+    expect((r.flags['hymns.closing'] ?? []).some((f) => /#545/.test(f.text))).toBe(true);
+  });
+});

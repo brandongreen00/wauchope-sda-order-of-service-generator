@@ -74,10 +74,10 @@ function clean(rawLines) {
 
 const BULLET = /^(?:[*•●▪\-–—]\s+)+/;
 
-// Slot labels: "Opening:", "Before the sermon -", "Closing hymn:", "Hymn 2 - ".
+// Slot labels: "Opening:", "Before the sermon -", "Before the pastoral prayer:", "Closing hymn:", "Hymn 2 - ".
 const NAMED_SLOT_LABELS = [
   [/^(?:opening|first)(?:\s+hymn)?\s*[:\-–—]\s*/i, 'postOffering'],
-  [/^before\s+(?:the\s+)?sermon(?:\s+hymn)?\s*[:\-–—]\s*/i, 'beforeSermon'],
+  [/^(?:before\s+(?:the\s+)?(?:sermon|message|pastoral\s+prayer|prayer)|middle|second)(?:\s+hymn)?\s*[:\-–—]\s*/i, 'beforeSermon'],
   [/^(?:closing|last|final)(?:\s+hymn)?\s*[:\-–—]\s*/i, 'closing'],
 ];
 const HYMN_N_LABEL = /^hymn\s*([123])(?!\d)\s*[:.\-–—)]?\s*/i;
@@ -87,6 +87,8 @@ const TO_BE_CHOSEN = /\b(?:to be|will be|are to be|is to be)?\s*(?:chosen|select
 const HYMNS_ALL_CHOSEN = /^hymns?\b.*(?:chosen|selected|picked|decided)\s+by\b/i;
 
 const NON_HYMN_LABEL = /^(?:sermon|sermon title|speaker|preacher|kids?\s*story|children'?s?\s*story|childrens\s*story|story|main prayer|prayer|benediction|call to worship|scripture|offering|welcome|announcements?|theme|topic|reading|notes?)\b/i;
+
+const ALTERNATIVE = /\binstead\b|\balternative(?:ly)?\b|\bif\b.*\b(?:isn'?t|is not|not)\b.*\bfamiliar\b/i;
 
 const STORY_LABEL = /^(?:kids?|children'?s?|childrens)\s+story\b\s*[:\-–—]?\s*(.*)$/i;
 const STORY_MENTION = /\b(?:kids?|children'?s?|childrens)\s+story\b/i;
@@ -268,6 +270,14 @@ function collectHymnEntries(lines, used) {
       continue;
     }
     const parsed = parseHymnText(line, { allowBareTitle: inSection });
+    // "If #284 isn't familiar, please use / #545 ... instead": a backup for
+    // another hymn, not a hymn of its own. It is kept to flag that hymn.
+    if (parsed && ALTERNATIVE.test(line)) {
+      const context = `${lines[i - 1] ?? ''} ${line}`;
+      const refersTo = [...context.matchAll(/#\s*(\d{1,3})\b/g)].map((m) => Number(m[1])).find((n) => n !== parsed.number) ?? null;
+      entries.push({ slot: null, kind: 'alternative', parsed, refersTo, index: i });
+      continue;
+    }
     if (parsed && (parsed.number != null || inSection)) {
       entries.push({ slot: null, kind: 'hymn', parsed, index: i });
     } else {
@@ -309,7 +319,7 @@ export function readWorshipEmail(parsedEmail, matcher) {
   const { entries, hasLabel } = collectHymnEntries(lines, used);
 
   const hymnEntries = entries.filter((e) => e.kind === 'hymn');
-  result.isWorship = hasLabel || hymnEntries.length >= 2 || story != null || entries.some((e) => e.kind !== 'hymn');
+  result.isWorship = hasLabel || hymnEntries.length >= 2 || story != null || entries.some((e) => e.kind === 'info' || e.kind === 'all-info');
   if (!result.isWorship) return result;
 
   const flags = result.flags;
@@ -369,6 +379,16 @@ export function readWorshipEmail(parsedEmail, matcher) {
   const total = counted + infoSlots;
   if (total !== 3 && !allChosen) addFlag('hymns', { kind: 'uncertain', text: `Found ${counted} hymns — check` });
   for (const slot of SLOTS) result.hymns[slot] = slotValue[slot] ?? null;
+
+  // A backup hymn flags the hymn it would replace, and never takes a slot.
+  for (const e of entries) {
+    if (e.kind !== 'alternative') continue;
+    const r = matcher.resolveHymn({ number: e.parsed.number, title: e.parsed.title });
+    const label = [r.number != null ? `#${r.number}` : '', r.title ?? e.parsed.title ?? ''].join(' ').trim();
+    const slot = SLOTS.find((s) => e.refersTo != null && slotValue[s]?.number === e.refersTo);
+    addFlag(slot ? `hymns.${slot}` : 'hymns', { kind: 'uncertain', text: `Email offers ${label} as a backup${slot ? ' for this hymn' : ''} — check` });
+    sourceIdx.add(e.index);
+  }
 
   // Children's story (R13).
   const s = storyFlag(story);
