@@ -12,11 +12,18 @@ import { errorText, fetchSendConfig, newIdempotencyKey, sendFromApp, shareOrDown
 // this panel follows each save (subscribeSettings). onOpenSettings, when given, opens that item: a
 // Send with nobody to send to (or no valid reply address) asks for it.
 //
-// buildPdf() resolves to { blob, fileName, date } (date YYYY-MM-DD or null) for the form as it is now.
+// buildPdf() resolves to { blob, fileName, date, songs } (date YYYY-MM-DD or null; songs the form's
+// songs as { slot, number, title }, taken when the PDF was built) for the form as it is now.
+//
+// saveHistory({ date, songs }) -> Promise<boolean>, when given, records the week in the hymn history
+// after a send, a share, or the Send/Share button's download fallback (never after a cancelled share,
+// a share waiting for a tap, or a failed send). It runs after the success message is shown and is not
+// waited for; if it returns false the message gains a second sentence. Without it nothing is saved.
 
 const people = (n) => (n === 1 ? '1 person' : `${n} people`);
+const HISTORY_FAILED = ' The hymn history wasn’t updated.';
 
-export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImpl, onOpenSettings }) {
+export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImpl, onOpenSettings, saveHistory }) {
   const [saved, setSaved] = useState(() => loadSettings(storage));
   const [config, setConfig] = useState(null);
   const configPromise = useRef(null);
@@ -26,6 +33,8 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   const built = useRef(null);
   const sendKey = useRef(null);
   const alive = useRef(true);
+  const statusId = useRef(0); // which message is showing, so a late save result only edits its own
+  const savedDoc = useRef(null); // the built PDF whose songs are saved (or being saved)
 
   useEffect(() => {
     alive.current = true;
@@ -51,7 +60,33 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   );
 
   const busy = phase === 'building' || phase === 'sending';
-  const say = (kind, text) => alive.current && setStatus(kind ? { kind, text } : null);
+  const say = (kind, text) => {
+    statusId.current += 1;
+    if (alive.current) setStatus(kind ? { kind, text } : null);
+  };
+
+  // Shows a success message, then saves the built PDF's songs without waiting for it. A failed
+  // save adds a sentence to that message (if it is still showing). The same PDF is saved once.
+  const sayAndSave = (kind, text) => {
+    say(kind, text);
+    const doc = built.current;
+    if (!saveHistory || !doc?.date || !doc.songs?.length || savedDoc.current === doc) return;
+    savedDoc.current = doc;
+    const id = statusId.current;
+    let attempt;
+    try {
+      attempt = Promise.resolve(saveHistory({ date: doc.date, songs: doc.songs }));
+    } catch {
+      attempt = Promise.resolve(false);
+    }
+    attempt
+      .then((ok) => ok === true, () => false)
+      .then((ok) => {
+        if (ok) return;
+        if (savedDoc.current === doc) savedDoc.current = null; // a later share may try again
+        if (alive.current && statusId.current === id) setStatus({ kind, text: text + HISTORY_FAILED });
+      });
+  };
 
   const share = async (prefix = '') => {
     const doc = built.current;
@@ -63,8 +98,8 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
       return;
     }
     setPhase(phase === 'sent' ? 'sent' : 'idle');
-    if (result === 'shared') say(prefix ? 'info' : 'ok', `${prefix}Shared.`);
-    else if (result === 'downloaded') say('info', `${prefix}Sharing isn’t available here, so the PDF was downloaded instead.`);
+    if (result === 'shared') sayAndSave(prefix ? 'info' : 'ok', `${prefix}Shared.`);
+    else if (result === 'downloaded') sayAndSave('info', `${prefix}Sharing isn’t available here, so the PDF was downloaded instead.`);
     else if (prefix) say('error', prefix.trim()); // cancelled or failed after a failed send: keep why
     else if (phase !== 'sent') say(null); // cancelled: nothing to say
   };
@@ -90,6 +125,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   const start = async () => {
     if (busy) return;
     built.current = null;
+    savedDoc.current = null;
     sendKey.current = null;
     say(null);
     // A press before the config has come waits for it, so the server's defaults count.
@@ -133,7 +169,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
     if (!alive.current) return;
     if (result.ok) {
       setPhase('sent');
-      say('ok', `Sent to ${people(result.sent)}.`);
+      sayAndSave('ok', `Sent to ${people(result.sent)}.`);
       return;
     }
     if (mode === 'both') {
