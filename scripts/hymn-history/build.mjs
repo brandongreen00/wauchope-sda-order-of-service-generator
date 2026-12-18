@@ -188,7 +188,7 @@ export function buildHistory({ entries, existing = null, matcher, now = new Date
     `- Saturdays in that range with no service: ${summary.weeksWithNoPdf}`,
     `- PDFs not used: ${summary.skipped}`,
     `- Unreadable lines left out: ${summary.unreadable}`,
-    `- Number and title disagree (number kept): ${summary.disagreements}`,
+    `- Number and title disagree (song left out): ${summary.disagreements}`,
     `- Numbers outside the hymnal (title kept): ${summary.outOfHymnal}`,
     `- Services not on a Saturday: ${summary.nonSaturday}`,
     `- PDFs read with the whole-page fallback: ${summary.fallback}`,
@@ -214,7 +214,7 @@ export function buildHistory({ entries, existing = null, matcher, now = new Date
   );
   section('Unreadable lines (left out)', unreadable.map((p) => `${p.date}: ${q(p.line)}`));
   section(
-    'Number and title disagree (the number and the hymnal title were stored)',
+    'Number and title disagree (song left out; only correctly numbered hymns are kept)',
     disagree.map((p) => `${p.date}: ${q(p.line)}: #${p.number} is "${p.hymnal}" in the hymnal`),
   );
   section(

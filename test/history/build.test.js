@@ -102,7 +102,6 @@ describe('buildHistory', () => {
       ),
     ]);
     expect(doc.services['2024-07-26']).toEqual([
-      { slot: 'pw', number: 92, title: 'This is My Father’s World' },
       { slot: 'pw', number: null, title: 'Holy Holy' },
       { slot: 'beforeSermon', number: 305, title: 'Give Me Jesus' },
     ]);

@@ -261,10 +261,16 @@ describe('keys and titles', () => {
 });
 
 describe('number and title', () => {
-  it('keeps the number and the hymnal title when they disagree, and lists it', () => {
-    const r = parse(['Order of Service for 26 September', 'Praise & Worship:', '92 – Amazing Grace']);
-    expect(rows(r)).toEqual([['pw', 92, 'This is My Father’s World']]);
+  it('leaves the song out when number and title disagree, and lists it', () => {
+    const r = parse(['Order of Service for 26 September', 'Praise & Worship:', '92 – Amazing Grace', '100 – Great Is Thy Faithfulness']);
+    expect(rows(r)).toEqual([['pw', 100, 'Great Is Thy Faithfulness']]);
     expect(kinds(r, 'disagree')).toEqual([expect.objectContaining({ number: 92, given: 'Amazing Grace', hymnal: 'This is My Father’s World' })]);
+  });
+
+  it('accepts a hymn named by its first line (671)', () => {
+    const r = parse(['Order of Service for 26 September', 'Welcome & Announcements', 'Invocational: 671 - Now Dear Lord as we Pray (Bb)']);
+    expect(kinds(r, 'disagree')).toEqual([]);
+    expect(rows(r).map((x) => x[1])).toEqual([671]);
   });
 
   it('does not call a shortened or differently spelt title a disagreement', () => {

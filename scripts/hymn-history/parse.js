@@ -135,8 +135,12 @@ const comparable = (t) =>
 // Does the title written on the sheet name the hymnal's hymn `hymn`? Small
 // differences, a shortened title ("What A Friend", "In the Sweet By and By")
 // and a close spelling count.
+// Hymns whose sheets name them by first line rather than the hymnal's title.
+const FIRST_LINES = { 671: ['Now Dear Lord as We Pray'] };
+
 function titleAgrees(given, hymn, matcher) {
   const wa = comparable(given);
+  if ((FIRST_LINES[hymn.number] || []).some((t) => comparable(t).join(' ') === wa.join(' '))) return true;
   const wb = comparable(hymn.title);
   if (wa.length === 0) return true;
   const [short, long] = wa.length <= wb.length ? [wa, wb] : [wb, wa];
@@ -256,8 +260,11 @@ export function parseService(lines, { fileName = '', emailDate = null, matcher =
     if (r.number != null) {
       const hymn = isHymnNumber(r.number) ? matcher?.byNumber?.(r.number) : null;
       if (hymn) {
+        // Owner's rule: only correctly numbered hymns are kept. A number that names a
+        // different hymn from the title is a typo on the sheet; leave the song out.
         if (r.title && !titleAgrees(r.title, hymn, matcher)) {
           problem('disagree', line, { number: r.number, given: r.title, hymnal: hymn.title });
+          return null;
         }
         song.number = hymn.number;
         song.title = hymn.title;
