@@ -310,15 +310,33 @@ describe('PUT /api/history/<date>', () => {
   });
 
   describe('the stored document', () => {
-    it('a stored value that is not JSON: GET reads empty, PUT starts a fresh document with just that date', async () => {
-      const kv = makeKv({ [HISTORY_KEY]: 'garbage {' });
-      const env = makeEnv(kv);
-      expect((await (await call('/api/history', { env })).res.json())).toEqual({ v: 1, services: {} });
-      const { res } = await put('2026-12-19', { songs: SIX }, { env });
+    it('nothing stored yet: PUT starts a fresh document with just that date', async () => {
+      const kv = makeKv();
+      const { res } = await put('2026-12-19', { songs: SIX }, { env: makeEnv(kv) });
       expect(res.status).toBe(200);
       const doc = stored(kv);
       expect(Object.keys(doc.services)).toEqual(['2026-12-19']);
       expect(doc.v).toBe(1);
+    });
+
+    it.each([
+      ['not JSON', 'garbage {'],
+      ['JSON without services', '{"v":1}'],
+      ['services of the wrong type', '{"v":1,"services":[]}'],
+      ['an array', '[]'],
+      ['the empty string', ''],
+    ])('a stored value that is %s: GET reads empty, PUT answers 503 and writes nothing', async (_name, value) => {
+      const kv = makeKv({ [HISTORY_KEY]: value });
+      const env = makeEnv(kv);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      expect((await (await call('/api/history', { env })).res.json())).toEqual({ v: 1, services: {} });
+      const { res } = await put('2026-12-19', { songs: [{ slot: 'pw', number: 1, title: 'Secret Title' }] }, { env });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: 'history_unavailable' });
+      expect(kv.put).not.toHaveBeenCalled();
+      expect(kv.store.get(HISTORY_KEY)).toBe(value);
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0][0]).not.toContain('Secret Title');
     });
 
     it('leaves the other keys in the store untouched', async () => {

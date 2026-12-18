@@ -41,18 +41,22 @@ export function cleanTitle(value) {
   return Array.from(spaced).slice(0, MAX_TITLE).join('').trim();
 }
 
-/** The stored document, or an empty one when it is missing, not JSON, or not shaped like one. */
-async function readDoc(env) {
-  const raw = await env.MAIL.get(HISTORY_KEY);
-  if (raw == null) return emptyDoc();
+/** A stored value as a document, or null when it is not JSON or not shaped like one. */
+function parseDoc(raw) {
   try {
     const doc = JSON.parse(raw);
-    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return emptyDoc();
-    if (!doc.services || typeof doc.services !== 'object' || Array.isArray(doc.services)) return emptyDoc();
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+    if (!doc.services || typeof doc.services !== 'object' || Array.isArray(doc.services)) return null;
     return { ...doc, v: 1 };
   } catch {
-    return emptyDoc();
+    return null;
   }
+}
+
+/** For GET: the stored document, or an empty one when nothing is stored or it can't be read. */
+async function readDoc(env) {
+  const raw = await env.MAIL.get(HISTORY_KEY);
+  return (raw == null ? null : parseDoc(raw)) ?? emptyDoc();
 }
 
 /** Validates the parsed PUT body. Returns { ok: true, songs } or { ok: false, error }. */
@@ -111,7 +115,14 @@ async function handlePut(date, request, env, now) {
   if (!checked.ok) return jsonResponse({ error: checked.error }, 400);
 
   try {
-    const doc = await readDoc(env);
+    // A fresh document only when nothing is stored: a stored value that can't be read is never
+    // overwritten (that would drop every other week).
+    const raw = await env.MAIL.get(HISTORY_KEY);
+    const doc = raw == null ? emptyDoc() : parseDoc(raw);
+    if (!doc) {
+      console.log(JSON.stringify({ kind: 'history-error', reason: 'unreadable' }));
+      return jsonResponse({ error: 'history_unavailable' }, 503);
+    }
     doc.services[date] = checked.songs;
     doc.updatedAt = now().toISOString();
     await env.MAIL.put(HISTORY_KEY, JSON.stringify(doc));

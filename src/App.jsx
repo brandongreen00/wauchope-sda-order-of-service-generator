@@ -11,6 +11,9 @@ import { pdfFileName, serviceDateIso } from './pdf/naming.js';
 import SettingsMenu from './components/SettingsMenu.jsx';
 import { HymnHistoryContext } from './history/context.js';
 import { createMatcher, loadHymnal } from './prefill/hymnal.js';
+import { duplicatesInForm, indexHistory, songsFromForm } from './history/songs.js';
+
+const HYMNAL_WAIT_MS = 5000; // the longest a PDF build waits for the history modules and hymnal
 
 export default function App() {
   const [sabbathIso] = useState(() => comingSabbath().iso);
@@ -70,30 +73,45 @@ export default function App() {
     };
   }, [applyPrefill, loadTick]);
 
-  // The hymn history (Cloudflare build only). Read once when the page opens (Refresh does not
-  // re-read it). history/client.js and history/songs.js come in by dynamic import, so the Pages build
-  // has neither. `tools` is { client, songs, matcher, hymnal, doc }: doc is null when there is no
-  // usable history, and matcher and hymnal are null when the hymnal can't be loaded. Saving a week
-  // needs only the modules, so a failed read doesn't stop it.
+  // The hymn history (Cloudflare build only). history/client.js comes in by dynamic import, so the
+  // Pages build has no history API code; history/songs.js is imported statically (SongRow and
+  // SuggestionList use it in both builds).
+  // loadModules() resolves to { client, hymnal, matcher } (hymnal and matcher null when the hymnal
+  // can't be loaded) and is shared by the effect below and buildPdf, so a Send or Share pressed while
+  // things are still loading waits for it (up to HYMNAL_WAIT_MS) instead of building an empty
+  // snapshot. It rejects when client.js can't be loaded; the next call tries again.
+  const modulesRef = useRef(null);
+  const loadModules = useCallback(() => {
+    if (!__PREFILL__) return Promise.resolve(null);
+    modulesRef.current ??= (async () => {
+      const [client, hymnal] = await Promise.all([import('./history/client.js'), loadHymnal().catch(() => null)]);
+      const catalogue = Array.isArray(hymnal) ? hymnal : null;
+      return { client, hymnal: catalogue, matcher: catalogue ? createMatcher(catalogue) : null };
+    })().catch((error) => {
+      modulesRef.current = null;
+      throw error;
+    });
+    return modulesRef.current;
+  }, []);
+
+  // `tools` is { client, matcher, hymnal, doc }: set as soon as the modules and hymnal are in,
+  // with doc null until the history has been read (and still null when there is no usable history).
+  // The history is read once when the page opens (Refresh does not re-read it).
   const [tools, setTools] = useState(null);
   useEffect(() => {
     if (!__PREFILL__) return undefined;
     let cancelled = false;
     (async () => {
-      const base = import.meta.env.BASE_URL;
-      const [client, songs, hymnal] = await Promise.all([
-        import('./history/client.js'),
-        import('./history/songs.js'),
-        loadHymnal().catch(() => null),
-      ]);
-      const doc = await client.fetchHistory({ base });
-      const catalogue = Array.isArray(hymnal) ? hymnal : null;
-      if (!cancelled) setTools({ client, songs, doc, hymnal: catalogue, matcher: catalogue ? createMatcher(catalogue) : null });
+      const mods = await loadModules();
+      if (cancelled) return;
+      setTools({ ...mods, doc: null });
+      const doc = await mods.client.fetchHistory({ base: import.meta.env.BASE_URL });
+      if (!cancelled) setTools((t) => (t ? { ...t, doc } : t));
     })().catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadModules]);
 
   // Fields prefill has just filled get a brief highlight (the class goes after about 2 s).
   useEffect(() => {
@@ -144,39 +162,54 @@ export default function App() {
   }, [clearDraft, retry]);
   const [generating, setGenerating] = useState(false);
 
-  // The history as the form sees it (see src/history/context.js), or null: no history, no hymnal,
-  // or a form date that isn't a real date. The index only changes when the history loads.
+  // The history as the form sees it (see src/history/context.js), or null: no history (or one with
+  // no usable songs), no hymnal, or a form date that isn't a real date. The index only changes when the history loads.
   const historyIndex = useMemo(
-    () => (tools?.doc && tools.matcher ? tools.songs.indexHistory(tools.doc, tools.matcher) : null),
+    () => (tools?.doc && tools.matcher ? indexHistory(tools.doc, tools.matcher) : null),
     [tools],
   );
   const serviceIso = serviceDateIso(state.date);
   const historyValue = useMemo(
     () =>
-      historyIndex && serviceIso
+      historyIndex && !historyIndex.isEmpty && serviceIso
         ? {
             index: historyIndex,
             matcher: tools.matcher,
             hymnal: tools.hymnal,
             serviceIso,
             form: state,
-            duplicates: tools.songs.duplicatesInForm(state, tools.matcher),
+            duplicates: duplicatesInForm(state, tools.matcher),
           }
         : null,
     [historyIndex, tools, serviceIso, state],
   );
 
   // The PDF of the form as it is now, for Generate and for Send. `songs` is the form's songs at
-  // this same moment, for the hymn history (empty when the history modules haven't loaded).
+  // this same moment, for the hymn history. It waits for the history modules if they are still
+  // loading; the songs are the form's own even if they can't be loaded (then without titles filled in from numbers).
   async function buildPdf() {
-    const songs = tools ? tools.songs.songsFromForm(state, tools.matcher) : [];
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), HYMNAL_WAIT_MS);
+    });
+    const mods = await Promise.race([loadModules(), late]).catch(() => null);
+    clearTimeout(timer);
+    const songs = songsFromForm(state, mods?.matcher ?? null);
     const blob = await pdf(<OrderOfServicePDF state={state} />).toBlob();
     return { blob, fileName: pdfFileName(state.date), date: serviceDateIso(state.date), songs };
   }
 
+  // Always there in the Cloudflare build: it imports the client itself (it needs no hymnal), and a
+  // module that won't load rejects, which SendPanel reports as a failed save.
   const saveHistory = useMemo(
-    () => (tools ? ({ date, songs }) => tools.client.saveWeek({ base: import.meta.env.BASE_URL, date, songs }) : undefined),
-    [tools],
+    () =>
+      __PREFILL__
+        ? async ({ date, songs }) => {
+            const client = await import('./history/client.js');
+            return client.saveWeek({ base: import.meta.env.BASE_URL, date, songs });
+          }
+        : undefined,
+    [],
   );
 
   async function handleGenerate() {

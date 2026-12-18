@@ -350,6 +350,54 @@ describe('saving the week to the hymn history', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('a failure that comes after the message was replaced by Share instead is still reported, and sharing again retries', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    const { nav } = await setup({ saveHistory });
+    await confirmSend();
+    await screen.findByText(SENT);
+    await press(/Share instead/); // skips the save: the same PDF is already being saved
+    expect(nav.share).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    expect(saveHistory).toHaveBeenCalledTimes(1);
+    await act(async () => finish(false));
+    expect(screen.getByText(`Shared. ${FAILED}`)).toBeInTheDocument();
+    saveHistory.mockImplementation(async () => true);
+    await press(/Share instead/); // the failed save is tried again
+    expect(saveHistory).toHaveBeenCalledTimes(2);
+    expect(saveHistory).toHaveBeenLastCalledWith(SAVED);
+    await act(async () => {});
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+  });
+
+  it('a failure after an error message replaced the success message is still reported', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    const share = vi.fn(async () => {
+      throw Object.assign(new Error('x'), { name: 'NotAllowedError' });
+    });
+    await setup({ saveHistory, nav: navShare(share) });
+    await confirmSend();
+    await screen.findByText(SENT);
+    await press(/Share instead/);
+    await screen.findByText(/tap Share PDF/);
+    await act(async () => finish(false));
+    expect(screen.getByText(new RegExp(`tap Share PDF.*${FAILED}`))).toBeInTheDocument();
+  });
+
+  it('a failure from an earlier press does not show on a later press’s message', async () => {
+    let finish;
+    const saveHistory = vi.fn(() => new Promise((r) => (finish = r)));
+    await setup({ saveHistory, saved: SHARE_ONLY });
+    await press(/^Share$/);
+    expect(screen.getByText('Shared.')).toBeInTheDocument();
+    saveHistory.mockImplementation(async () => true);
+    await press(/^Share$/);
+    await act(async () => finish(false));
+    expect(screen.queryByText(new RegExp(FAILED))).toBeNull();
+  });
+
   it('a send that fails saves nothing', async () => {
     const saveHistory = okSave();
     await setup({ saveHistory, fetchImpl: server({ sendResult: () => json({ error: 'provider_busy' }, 502) }), saved: { mode: 'app', name: '', replyTo: 'r@example.org', recipients: ['a@example.org'] } });
