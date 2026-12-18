@@ -58,6 +58,12 @@ describe('build variants', () => {
     }
   });
 
+  it('only the Cloudflare build has Send and its settings', () => {
+    const MARKS = ['Sending settings', 'api/send', 'api/me', 'oos-send-settings', 'canShare'];
+    for (const js of jsFiles(pagesDir)) for (const m of MARKS) expect(js).not.toContain(m);
+    for (const m of MARKS) expect(jsFiles(cfDir).some((js) => js.includes(m))).toBe(true);
+  });
+
   it('only the Cloudflare build has the Refresh button', () => {
     const REFRESH = 'Reading emails';
     for (const js of jsFiles(pagesDir)) expect(js).not.toContain(REFRESH);

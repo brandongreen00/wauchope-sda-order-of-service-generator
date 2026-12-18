@@ -235,6 +235,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
 
 /* ---------- Form controls ---------- */
 input[type="text"],
+input[type="email"],
 input[type="number"],
 select {
   display: block;
@@ -254,10 +255,12 @@ select {
 input::placeholder { color: var(--placeholder); opacity: 1; }
 
 input[type="text"]:hover,
+input[type="email"]:hover,
 input[type="number"]:hover,
 select:hover:not(:disabled) { border-color: var(--muted); }
 
 input[type="text"]:focus,
+input[type="email"]:focus,
 input[type="number"]:focus,
 select:focus {
   outline: none;
@@ -267,6 +270,7 @@ select:focus {
 
 /* Keyboard focus also gets the standard outline (forced-colours safe). */
 input[type="text"]:focus-visible,
+input[type="email"]:focus-visible,
 input[type="number"]:focus-visible,
 select:focus-visible {
   outline: 2px solid transparent;
@@ -1196,4 +1200,169 @@ input[type="checkbox"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .prefill-refresh__fill { transition: none; }
+}
+
+/* ---------- Send (Cloudflare build) ---------- */
+/* The panel's wrapper vanishes from layout: its buttons join the Generate row and its status
+   line takes the row's full width above them. */
+.generate__inner { flex-wrap: wrap; }
+.generate__inner:has(.send-panel) { gap: var(--s-2); }
+.send-panel { display: contents; }
+
+.btn-send,
+.btn-send-settings {
+  flex: none;
+  min-height: 50px;
+  border-radius: var(--radius-lg);
+}
+.btn-send-settings {
+  width: 50px;
+  padding: 0;
+  color: var(--muted);
+}
+.btn-send:disabled { cursor: progress; opacity: 0.85; transform: none; }
+
+.send-panel__status {
+  order: -1;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.send-panel__status--ok { border-color: var(--accent-line); background: var(--accent-tint); }
+.send-panel__status--error { border-color: var(--danger); background: var(--danger-tint); }
+.send-panel__status--error .send-panel__text .icon { color: var(--danger); }
+.send-panel__status--ok .send-panel__text .icon { color: var(--accent); }
+.send-panel__text {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+}
+.send-panel__question {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+}
+.send-panel__who {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.send-panel__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: auto;
+}
+.send-panel__dismiss { width: 36px; height: 36px; }
+.send-panel__dismiss:hover { color: var(--text); text-decoration: none; }
+
+.send-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(28, 27, 25, 0.45);
+}
+.send-dialog__box {
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100dvh - var(--s-6));
+  overflow: auto;
+  padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom));
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 14px 14px 0 0;
+  box-shadow: var(--shadow-lg);
+}
+.send-dialog__box:focus { outline: none; }
+.send-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-3);
+}
+.send-dialog__head h2 { font-size: 19px; }
+.send-dialog__head .btn-icon:hover { color: var(--text); text-decoration: none; }
+.send-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--s-5);
+}
+
+.send-settings { display: flex; flex-direction: column; gap: var(--s-5); }
+.send-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.send-settings__legend { margin-bottom: var(--s-1); padding: 0; font-weight: 600; }
+.send-settings__count { font-weight: 400; color: var(--muted); }
+.send-settings__mode {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.send-settings__mode:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
+.send-settings__mode input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.send-settings__mode-label { display: block; font-weight: 600; }
+.send-settings__hint { display: block; margin: 0; font-size: 13px; color: var(--muted); }
+.send-settings__hint--bad { color: var(--danger); }
+.send-settings__field label { display: block; margin-bottom: var(--s-1); font-weight: 600; }
+.send-settings__field .send-settings__hint { margin-top: var(--s-1); }
+.send-settings__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  font-size: 14px;
+  color: var(--amber-text);
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  border-radius: var(--radius);
+}
+.send-settings__list { display: flex; flex-direction: column; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
+.send-settings__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding-left: var(--s-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.send-settings__address { min-width: 0; overflow-wrap: anywhere; }
+.send-settings__add { display: flex; gap: var(--s-2); }
+.send-settings__add input { flex: 1 1 auto; }
+.send-settings__add .btn { flex: none; min-height: var(--control-h); }
+
+@media (min-width: 720px) {
+  .generate__meta { margin-right: auto; }
+  .send-dialog { align-items: center; }
+  .send-dialog__box { border-radius: 14px; }
 }

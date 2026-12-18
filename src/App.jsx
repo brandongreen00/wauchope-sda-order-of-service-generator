@@ -3,9 +3,11 @@ import { pdf } from '@react-pdf/renderer';
 import OrderForm from './components/OrderForm.jsx';
 import OrderOfServicePDF from './pdf/OrderOfServicePDF.jsx';
 import { emptyState } from './data/emptyState.js';
-import { comingSabbath, yearForDayMonth } from './prefill/sabbath.js';
+import { comingSabbath } from './prefill/sabbath.js';
 import { usePrefillDraft } from './prefill/draft.js';
 import PrefillRefresh from './components/PrefillRefresh.jsx';
+import SendPanel from './components/SendPanel.jsx';
+import { pdfFileName, serviceDateIso } from './pdf/naming.js';
 
 export default function App() {
   const [sabbathIso] = useState(() => comingSabbath().iso);
@@ -98,13 +100,17 @@ export default function App() {
   }, [clearDraft, retry]);
   const [generating, setGenerating] = useState(false);
 
+  // The PDF of the form as it is now, for Generate and for Send.
+  async function buildPdf() {
+    const blob = await pdf(<OrderOfServicePDF state={state} />).toBlob();
+    return { blob, fileName: pdfFileName(state.date), date: serviceDateIso(state.date) };
+  }
+
   async function handleGenerate() {
     setGenerating(true);
     try {
-      const blob = await pdf(<OrderOfServicePDF state={state} />).toBlob();
+      const { blob, fileName } = await buildPdf();
       const url = URL.createObjectURL(blob);
-      const year = yearForDayMonth(state.date.day, state.date.month);
-      const fileName = `Order of Service - ${state.date.day} ${state.date.month} ${year}.pdf`;
       const a = document.createElement('a');
       a.href = url;
       a.download = fileName;
@@ -142,6 +148,7 @@ export default function App() {
           appPath={import.meta.env.BASE_URL}
           onRetry={retry}
           refresh={__PREFILL__ ? <PrefillRefresh base={import.meta.env.BASE_URL} onResult={handleRefreshResult} /> : null}
+          send={__PREFILL__ ? <SendPanel base={import.meta.env.BASE_URL} buildPdf={buildPdf} /> : null}
           onClearDraft={handleClearDraft}
           onApplySuggestion={draft.applySuggestion}
           onDismissFlag={draft.dismissFlag}

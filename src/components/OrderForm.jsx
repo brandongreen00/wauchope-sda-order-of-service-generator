@@ -36,6 +36,7 @@ export default function OrderForm({
   onDismissFlag,
   onRetry,
   refresh = null,
+  send = null,
   onClearDraft,
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
@@ -162,6 +163,7 @@ export default function OrderForm({
             {generating ? <Icon name="spinner" className="spin" /> : <Icon name="download" />}
             <span>{generating ? 'Generating…' : 'Generate PDF'}</span>
           </button>
+          {send}
         </div>
       </div>
 

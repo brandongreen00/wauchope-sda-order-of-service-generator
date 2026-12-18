@@ -35,6 +35,25 @@ const PATHS = {
       <path d="M5 19.5h14" />
     </>
   ),
+  send: (
+    <>
+      <path d="M20.5 3.5 10.5 13.5" />
+      <path d="m20.5 3.5-6.5 17-3.5-7-7-3.5Z" />
+    </>
+  ),
+  share: (
+    <>
+      <path d="M12 14.5V4M8 8l4-4 4 4" />
+      <path d="M5.5 11.5v8h13v-8" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
   history: (
     <>
       <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" />
