@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react';
 import SendPanel from '../../src/components/SendPanel.jsx';
 import SendSettings from '../../src/components/SendSettings.jsx';
+import SettingsMenu from '../../src/components/SettingsMenu.jsx';
+import { sendMenuItem } from '../../src/send/menuItem.js';
 import { STORAGE_KEY } from '../../src/send/settings.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -24,9 +27,9 @@ const sends = (fetchImpl) => fetchImpl.mock.calls.filter(([u]) => u.endsWith('ap
 const navShare = (share = vi.fn(async () => {})) => ({ canShare: vi.fn(() => true), share });
 const buildPdf = vi.fn(async () => ({ blob: new Blob(['%PDF-1.4 x'], { type: 'application/pdf' }), fileName: 'Order of Service - 19 December 2026.pdf', date: '2026-12-19' }));
 
-async function setup({ saved, nav = navShare(), fetchImpl = server() } = {}) {
+async function setup({ saved, nav = navShare(), fetchImpl = server(), onOpenSettings } = {}) {
   const storage = memoryStorage(saved);
-  render(<SendPanel base="/" buildPdf={buildPdf} storage={storage} nav={nav} fetchImpl={fetchImpl} />);
+  render(<SendPanel base="/" buildPdf={buildPdf} storage={storage} nav={nav} fetchImpl={fetchImpl} onOpenSettings={onOpenSettings} />);
   await waitFor(() => expect(fetchImpl).toHaveBeenCalledWith('/api/me', expect.anything()));
   await act(async () => {});
   return { storage, nav, fetchImpl };
@@ -145,26 +148,58 @@ describe('Send, other modes', () => {
     expect(sends(fetchImpl)).toHaveLength(0);
   });
 
-  it('with nobody to send to, says so and opens the settings', async () => {
-    await setup({ saved: { mode: 'both', name: '', replyTo: null, recipients: [] } });
+  it('with nobody to send to, says so and asks for the settings', async () => {
+    const onOpenSettings = vi.fn();
+    await setup({ saved: { mode: 'both', name: '', replyTo: null, recipients: [] }, onOpenSettings });
     await press(/^Send$/);
-    expect(screen.getByRole('alert')).toHaveTextContent('Add someone to send to');
-    expect(screen.getByRole('dialog', { name: 'Sending settings' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Add someone to send to in ⋮ > Sending.');
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no settings button of its own: the ⋮ menu is the way in', async () => {
+    await setup();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Send']);
+    expect(screen.queryByRole('button', { name: /settings/i })).toBeNull();
   });
 });
 
-describe('Sending settings', () => {
+describe('Sending settings in the ⋮ menu', () => {
+  // The app as App builds it: the menu's Sending item beside the Send button, both on one device.
+  function App({ storage, fetchImpl, nav }) {
+    const [request, setRequest] = useState(null);
+    const item = sendMenuItem({ base: '/', fetchImpl });
+    item.props.storage = storage;
+    return (
+      <>
+        <SettingsMenu items={[item]} openRequest={request} />
+        <SendPanel base="/" buildPdf={buildPdf} storage={storage} nav={nav} fetchImpl={fetchImpl} onOpenSettings={() => setRequest({ id: 'sending' })} />
+      </>
+    );
+  }
+  async function setupApp({ saved } = {}) {
+    const storage = memoryStorage(saved);
+    const fetchImpl = server();
+    render(<App storage={storage} fetchImpl={fetchImpl} nav={navShare()} />);
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledWith('/api/me', expect.anything()));
+    await act(async () => {});
+    return { storage, fetchImpl };
+  }
+  const openSending = async () => {
+    await press('Settings');
+    await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Sending' })));
+    return screen.findByRole('dialog', { name: 'Sending' });
+  };
+
   it('saves changes on the device, and Send follows them', async () => {
-    const { storage, fetchImpl } = await setup();
-    await press('Sending settings');
-    const dialog = screen.getByRole('dialog', { name: 'Sending settings' });
-    expect(within(dialog).getByLabelText('Reply address')).toHaveValue('me@example.org');
+    const { storage, fetchImpl } = await setupApp();
+    const dialog = await openSending();
+    await waitFor(() => expect(within(dialog).getByLabelText('Reply address')).toHaveValue('me@example.org'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove x@example.org' }));
     fireEvent.change(within(dialog).getByLabelText('Email address to add'), { target: { value: 'New@Example.ORG' } });
     fireEvent.click(within(dialog).getByRole('button', { name: /Add/ }));
     fireEvent.click(within(dialog).getByLabelText(/From the app/));
     expect(storage.saved()).toEqual({ mode: 'app', name: '', replyTo: 'me@example.org', recipients: ['y@example.org', 'New@example.org'] });
-    await press('Done');
+    await press('Close');
     expect(screen.queryByRole('dialog')).toBeNull();
     await press(/^Send$/);
     await act(async () => fireEvent.click(within(screen.getByRole('group', { name: 'Confirm sending' })).getByRole('button', { name: 'Send' })));
@@ -172,18 +207,17 @@ describe('Sending settings', () => {
     expect(JSON.parse(sends(fetchImpl)[0][1].body).to).toEqual(['y@example.org', 'New@example.org']);
   });
 
+  it('a Send with nobody to send to opens the Sending panel', async () => {
+    await setupApp({ saved: { mode: 'both', name: '', replyTo: null, recipients: [] } });
+    await press(/^Send$/);
+    expect(await screen.findByRole('dialog', { name: 'Sending' })).toBeInTheDocument();
+  });
+
   it('a saved list wins over the server defaults on the next visit', async () => {
     await setup({ saved: { mode: 'both', name: '', replyTo: 'r@example.org', recipients: ['k@example.org'] } });
     await press(/^Send$/);
     expect(screen.getByText('Send to 1 person?')).toBeInTheDocument();
     expect(screen.getByText('k@example.org')).toBeInTheDocument();
-  });
-
-  it('closes on Escape', async () => {
-    await setup();
-    await press('Sending settings');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

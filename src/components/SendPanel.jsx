@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
-import SendSettingsPanel from './SendSettingsPanel.jsx';
 import { loadSettings, sendProblem, subscribeSettings, withDefaults } from '../send/settings.js';
 import { errorText, fetchSendConfig, newIdempotencyKey, sendFromApp, shareOrDownload } from '../send/client.js';
 
@@ -9,26 +7,24 @@ import { errorText, fetchSendConfig, newIdempotencyKey, sendFromApp, shareOrDown
 // Its wrapper is display: contents, so the button sits in the Generate bar's row and the status line
 // above it takes the bar's full width.
 //
-// The settings open from the small button beside Send, in a dialog of their own. That button and
-// the dialog are temporary: when the ⋮ menu's branch is joined they go, and the menu shows the same
-// SendSettingsPanel through sendMenuItem (src/send/menuItem.js). Either way this panel follows each save.
+// The settings are the ⋮ menu's Sending item (sendMenuItem, src/send/menuItem.js), saved on the device;
+// this panel follows each save (subscribeSettings). onOpenSettings, when given, opens that item: a
+// Send with nobody to send to (or no valid reply address) asks for it.
 //
 // buildPdf() resolves to { blob, fileName, date } (date YYYY-MM-DD or null) for the form as it is now.
 
 const people = (n) => (n === 1 ? '1 person' : `${n} people`);
 
-export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImpl }) {
+export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImpl, onOpenSettings }) {
   const [saved, setSaved] = useState(() => loadSettings(storage));
   const [config, setConfig] = useState(null);
   const configPromise = useRef(null);
   // idle | confirm | building | sending | sent | failed | ready (a built PDF waits for a tap on Share)
   const [phase, setPhase] = useState('idle');
   const [status, setStatus] = useState(null); // { kind: 'ok' | 'info' | 'error', text }
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const built = useRef(null);
   const sendKey = useRef(null);
   const alive = useRef(true);
-  const settingsButton = useRef(null);
 
   useEffect(() => {
     alive.current = true;
@@ -43,7 +39,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   const settings = withDefaults(saved, config);
   const mode = config && !config.enabled ? 'share' : settings.mode;
 
-  // The settings are edited elsewhere (the dialog below, later the ⋮ menu): follow every save.
+  // The settings are edited in the ⋮ menu: follow every save.
   useEffect(
     () =>
       subscribeSettings((next) => {
@@ -105,7 +101,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
     const why = sendProblem(now);
     if (why) {
       say('error', why);
-      setSettingsOpen(true);
+      onOpenSettings?.();
       return;
     }
     setPhase('confirm');
@@ -146,11 +142,6 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
     }
     setPhase('failed');
     say('error', errorText(result.error));
-  };
-
-  const closeSettings = () => {
-    setSettingsOpen(false);
-    settingsButton.current?.focus();
   };
 
   const n = settings.recipients.length;
@@ -207,52 +198,6 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
         {busy ? <Icon name="spinner" className="spin" /> : <Icon name={mode === 'share' ? 'share' : 'send'} />}
         <span>{label}</span>
       </button>
-      <button
-        type="button"
-        ref={settingsButton}
-        className="btn btn-send-settings"
-        aria-label="Sending settings"
-        title="Sending settings"
-        aria-haspopup="dialog"
-        onClick={() => setSettingsOpen(true)}
-      >
-        <Icon name="sliders" />
-      </button>
-      {settingsOpen && typeof document !== 'undefined'
-        ? createPortal(
-            <SettingsDialog onClose={closeSettings}>
-              <SendSettingsPanel base={base} fetchImpl={fetchImpl} storage={storage} initialConfig={config} />
-            </SettingsDialog>,
-            document.body,
-          )
-        : null}
-    </div>
-  );
-}
-
-/** A plain modal sheet (temporary home for SendSettings until the ⋮ menu takes it). */
-function SettingsDialog({ onClose, children }) {
-  const box = useRef(null);
-  useEffect(() => {
-    box.current?.focus();
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="send-dialog" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="send-dialog__box" role="dialog" aria-modal="true" aria-labelledby="send-dialog-title" tabIndex={-1} ref={box}>
-        <div className="send-dialog__head">
-          <h2 id="send-dialog-title">Sending settings</h2>
-          <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </div>
-        {children}
-        <div className="send-dialog__foot">
-          <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
-        </div>
-      </div>
     </div>
   );
 }

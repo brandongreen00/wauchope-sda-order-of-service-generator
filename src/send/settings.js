@@ -1,5 +1,5 @@
 // The Send settings kept on this device (localStorage), so they are set once.
-// Cloudflare build only: reached through SendPanel, which the Pages build leaves out.
+// Cloudflare build only: reached through SendPanel and the ⋮ menu's Sending item, which the Pages build leaves out.
 //
 // Stored: { mode, name, replyTo, recipients }. replyTo and recipients are null until the person
 // saves their own: until then the reply address is the signed-in email and the recipients are the
@@ -38,8 +38,8 @@ export function loadSettings(storage = globalThis.localStorage) {
   }
 }
 
-// Everyone showing the settings (the Send button, a settings panel) hears of each save, so a
-// panel opened from anywhere (today the button beside Send, later the ⋮ menu) keeps them in step.
+// Everyone showing the settings (the Send button, the ⋮ menu's Sending panel) hears of each save,
+// so a save in the menu reaches the Send button at once.
 const listeners = new Set();
 
 /** Calls fn(settings) after every save; returns the unsubscribe. */
@@ -90,7 +90,7 @@ export function recipientProblem(address, list) {
 
 /** Why sending from the app can't go ahead with these settings, or null. */
 export function sendProblem(settings) {
-  if (!settings.recipients.length) return 'Add someone to send to in Sending settings.';
-  if (!isEmail(normaliseEmail(settings.replyTo))) return 'Set a valid reply address in Sending settings.';
+  if (!settings.recipients.length) return 'Add someone to send to in ⋮ > Sending.';
+  if (!isEmail(normaliseEmail(settings.replyTo))) return 'Set a valid reply address in ⋮ > Sending.';
   return null;
 }

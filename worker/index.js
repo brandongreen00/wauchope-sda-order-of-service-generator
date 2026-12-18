@@ -5,6 +5,7 @@ import { PREFIX, LEGACY_HOST, classifyPath, legacyRedirectTarget, jsonResponse, 
 import { handleApi } from './api.js';
 import { handleVerifiedEmail, GOOGLE_CONFIRM } from './intake.js';
 import { parseRawHeaders, parseFromHeader, dkimSignatureDomains } from './headers.js';
+import { isNotifyPath, handleNotifyApi, afterMailStored, runFridayCheck, logRun } from './notify.js';
 
 const TTL = 604800;
 
@@ -48,6 +49,7 @@ export function createFetchHandler({ verify = verifyAccess, send } = {}) {
     const apiPrefix = `${PREFIX}/api/`;
     if (cls.path.startsWith(apiPrefix)) {
       if (cls.path === `${apiPrefix}ping`) return jsonResponse({ ok: true });
+      if (isNotifyPath(cls.path)) return handleNotifyApi(cls.path, request, env, auth);
       return handleApi(cls.path, request, env, auth, { send });
     }
     return withSecurityHeaders(await env.ASSETS.fetch(request));
@@ -98,11 +100,28 @@ async function spikeEmail(message, env) {
     }
 }
 
+// Work that need not hold up the caller: after the email is accepted, or the cron's own run.
+// Without a context (tests), it is awaited.
+async function later(ctx, kind, work) {
+  const run = work().then(
+    (result) => logRun(kind, result),
+    (err) => console.log(JSON.stringify({ kind: `${kind}-error`, error: String(err && err.message ? err.message : err) })),
+  );
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(run);
+  else await run;
+}
+
 export default {
   fetch: createFetchHandler(),
-  async email(message, env) {
+  async email(message, env, ctx) {
     // Fail safe: only the exact value 'spike' stores raw mail; a missing or mistyped value runs the trust rule.
     if (env.INTAKE_MODE === 'spike') return spikeEmail(message, env);
-    return handleVerifiedEmail(message, env);
+    return handleVerifiedEmail(message, env, {
+      onStored: (stored) => later(ctx, 'notify-ready', () => afterMailStored(stored, env)),
+    });
+  },
+  // Cron Triggers (wrangler.jsonc): Friday 07:00 AEDT and 07:00 AEST.
+  async scheduled(controller, env, ctx) {
+    await later(ctx, 'notify-friday', () => runFridayCheck(env, { now: controller.scheduledTime }));
   },
 };

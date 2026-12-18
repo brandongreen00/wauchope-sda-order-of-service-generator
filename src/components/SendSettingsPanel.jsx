@@ -5,7 +5,7 @@ import { fetchSendConfig } from '../send/client.js';
 
 // SendSettings with its storage: loads this device's settings, fills the gaps from the server's
 // config (GET /api/me), and saves every change. It has the shape of a ⋮ menu item's Panel
-// (props plus onClose, see src/send/menuItem.js), and is what the temporary dialog beside Send shows.
+// (props plus onClose, see src/send/menuItem.js): the ⋮ menu's Sending item shows it.
 // initialConfig skips the request when the caller already has the config.
 
 export default function SendSettingsPanel({ base = '/', fetchImpl, storage, initialConfig = null }) {

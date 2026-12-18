@@ -8,6 +8,7 @@ import { usePrefillDraft } from './prefill/draft.js';
 import PrefillRefresh from './components/PrefillRefresh.jsx';
 import SendPanel from './components/SendPanel.jsx';
 import { pdfFileName, serviceDateIso } from './pdf/naming.js';
+import SettingsMenu from './components/SettingsMenu.jsx';
 
 export default function App() {
   const [sabbathIso] = useState(() => comingSabbath().iso);
@@ -24,6 +25,22 @@ export default function App() {
   const seen = useRef(null);
   const knownIds = useRef(null); // ids of the emails the last load saw, to count what a refresh finds new
   const highlightTimer = useRef(null);
+  const [menuItems, setMenuItems] = useState([]);
+  const [menuRequest, setMenuRequest] = useState(null); // { id }: open that ⋮ item's panel
+  const openSendSettings = useCallback(() => setMenuRequest({ id: 'sending' }), []);
+
+  // The ⋮ menu's items (Cloudflare build only): the Pages build never loads src/menu.
+  useEffect(() => {
+    if (!__PREFILL__) return undefined;
+    let cancelled = false;
+    import('./menu/items.js')
+      .then((m) => m.loadMenuItems({ base: import.meta.env.BASE_URL }))
+      .then((items) => !cancelled && setMenuItems(items))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!__PREFILL__) return undefined;
@@ -126,6 +143,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="masthead">
+        {__PREFILL__ && <SettingsMenu items={menuItems} openRequest={menuRequest} />}
         <div className="masthead__inner">
           <p className="masthead__eyebrow">Wauchope SDA Church</p>
           <h1 className="masthead__title">Order of Service</h1>
@@ -148,7 +166,7 @@ export default function App() {
           appPath={import.meta.env.BASE_URL}
           onRetry={retry}
           refresh={__PREFILL__ ? <PrefillRefresh base={import.meta.env.BASE_URL} onResult={handleRefreshResult} /> : null}
-          send={__PREFILL__ ? <SendPanel base={import.meta.env.BASE_URL} buildPdf={buildPdf} /> : null}
+          send={__PREFILL__ ? <SendPanel base={import.meta.env.BASE_URL} buildPdf={buildPdf} onOpenSettings={openSendSettings} /> : null}
           onClearDraft={handleClearDraft}
           onApplySuggestion={draft.applySuggestion}
           onDismissFlag={draft.dismissFlag}

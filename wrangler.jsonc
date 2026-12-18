@@ -9,6 +9,8 @@
   //   ALLOWED_EMAILS    - comma-separated sign-in emails allowed in (matches the Access policy)
   //   RESEND_API_KEY    - Resend's API key; sending from the app stays off without it
   //   DEFAULT_RECIPIENTS - optional, comma-separated: the "Send" recipients a device starts with before it saves its own list
+  //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY - the Web Push key pair (npm run vapid:keys). Without both, notifications are off and hidden.
+  //   VAPID_SUBJECT     - optional: a mailto: or https: contact for the push services (default https://worship.brandongreen.app)
   "name": "order-of-service",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
@@ -20,6 +22,9 @@
   // the domain must be verified in Resend. Two parts so no whole address sits in this public file.
   "vars": { "INTAKE_MODE": "verified", "SEND_FROM_LOCAL": "worship", "SEND_FROM_DOMAIN": "send.brandongreen.app" },
   "observability": { "enabled": true },
+  // The Friday reminder (docs/cloudflare-setup.md, Part 3). On. The Free plan allows
+  // 5 Cron Triggers per account, and these use 2 (checked 2026-12-18: one other in use). Crons run in UTC; THU 20:00 and 21:00 UTC are Friday 7:00 am AEDT and AEST.
+  "triggers": { "crons": ["0 20 * * THU", "0 21 * * THU"] },
   // The app is the root of worship.brandongreen.app (a custom domain: Cloudflare makes its DNS record and certificate).
   // The two old-address routes stay only so the Worker can send a 301 from brandongreen.app/order-of-service-generator to it.
   "routes": [

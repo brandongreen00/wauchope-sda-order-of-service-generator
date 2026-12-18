@@ -61,6 +61,19 @@ const PATHS = {
     </>
   ),
   spinner: <path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5" />,
+  more: (
+    <>
+      <circle cx="12" cy="5.5" r="1.1" />
+      <circle cx="12" cy="12" r="1.1" />
+      <circle cx="12" cy="18.5" r="1.1" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+      <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+    </>
+  ),
 };
 
 export default function Icon({ name, className = '' }) {
