@@ -18,7 +18,7 @@
   // MUST be changed to "verified" here, in the repo, once the spike has run: every deploy overwrites a value edited in the dashboard.
   "vars": { "INTAKE_MODE": "verified" },
   "observability": { "enabled": true },
-  // The Friday reminder (docs/cloudflare-setup.md, Part 3). Left off until the owner turns it on: the Free plan allows
+  // The Friday reminder (docs/cloudflare-setup.md, Part 3). On. The Free plan allows
   // 5 Cron Triggers per account, and these use 2 (checked 2026-12-18: one other in use). Crons run in UTC; THU 20:00 and 21:00 UTC are Friday 7:00 am AEDT and AEST.
   "triggers": { "crons": ["0 20 * * THU", "0 21 * * THU"] },
   // The app is the root of worship.brandongreen.app (a custom domain: Cloudflare makes its DNS record and certificate).
