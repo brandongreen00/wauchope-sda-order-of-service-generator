@@ -172,6 +172,10 @@ const COMMUNION =
 // An offering line counts only with a hymn number ("Offering 286 Title"); a
 // recording or item played during the offering is not a song sung.
 const OFFERING_SONG = /^(?:main |building |second )?offering\s*[:-]?\s*(?=\d{1,4}\b)/i;
+// The prayer or offering that follows the invocational in the running order.
+const PRAYER_OR_OFFERING = /^(?:main prayer|prayer|(?:main |building |second |local )?offering)\b/i;
+// "NO Invocational Hymn ..." says outright that there is no invocational.
+const NO_INVOCATIONAL = /^no\b.*\binvocational\b/i;
 
 // ---- dates ------------------------------------------------------------------
 
@@ -233,6 +237,8 @@ export function parseService(lines, { fileName = '', emailDate = null, matcher =
   let section = 'top'; // top | pw | classes | service
   let afterSermon = false;
   let pendingKids = false;
+  let invocationalLabelled = false; // an "Invocational" line, with or without a song
+  let prayerSeen = false; // a prayer or offering line before the sermon
 
   const problem = (kind, line, extra = {}) => problems.push({ kind, line, ...extra });
 
@@ -296,6 +302,7 @@ export function parseService(lines, { fileName = '', emailDate = null, matcher =
     if (SERVICE_START.test(line)) {
       section = 'service';
       pendingKids = false;
+      prayerSeen = false; // the running order starts here
       continue;
     }
 
@@ -313,14 +320,17 @@ export function parseService(lines, { fileName = '', emailDate = null, matcher =
     }
     if ((m = INVOCATIONAL.exec(line))) {
       section = 'service';
+      invocationalLabelled = true;
       const rest = line.slice(m[0].length);
       if (rest.trim()) take('invocational', rest, shown);
       continue;
     }
+    if (NO_INVOCATIONAL.test(line)) invocationalLabelled = true;
     if (/^no\b/i.test(line)) continue; // "NO Children's Story", "NO FINAL HYMN"
+    if (!afterSermon && PRAYER_OR_OFFERING.test(line)) prayerSeen = true;
     if ((m = HYMN.exec(line))) {
       if (section !== 'top') section = 'service';
-      const spot = { afterSermon, song: null };
+      const spot = { afterSermon, beforePrayer: !prayerSeen, song: null };
       hymnSpots.push(spot);
       spot.song = take('hymn', line.slice(m[0].length), shown);
       continue;
@@ -360,13 +370,26 @@ export function parseService(lines, { fileName = '', emailDate = null, matcher =
     // Anything else (people, classes, notices) is never read.
   }
 
+  // A sheet with no "Invocational" label but a prayer or offering line before
+  // the sermon: the first hymn spot ahead of that line is the invocational.
+  // It is set aside and the rest are placed as below.
+  let spots = hymnSpots;
+  if (!invocationalLabelled && prayerSeen) {
+    const first = hymnSpots[0];
+    if (first && first.beforePrayer && !first.afterSermon) {
+      if (first.song) first.song.slot = 'invocational';
+      spots = hymnSpots.slice(1);
+      for (const song of raw) if (song.spot) song.spot.hymnsBefore = Math.max(0, song.spot.hymnsBefore - 1);
+    }
+  }
+
   // Slots for the hymns: with a Sermon line, the first hymn before it is the
   // one after the offering prayer, later ones before the sermon, and every
   // hymn after it closing. Without one, the order alone decides.
   const hasSermon = afterSermon;
   const ORDER = ['postOffering', 'beforeSermon', 'closing'];
   let beforeCount = 0;
-  hymnSpots.forEach((spot, i) => {
+  spots.forEach((spot, i) => {
     let slot;
     if (hasSermon) {
       if (spot.afterSermon) slot = 'closing';

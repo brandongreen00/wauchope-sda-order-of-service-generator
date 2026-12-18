@@ -384,14 +384,105 @@ describe('the hymn part', () => {
       'Cup Collection Hymn - 524 Tis So Sweet - E',
       '143 Silent Night',
     ]);
+    // No "Invocational" label and the first hymn comes before the offering,
+    // so it is the invocational; the offering song and the hymn after it are
+    // both in the post-offering part.
     expect(rows(r)).toEqual([
-      ['postOffering', 287, 'Softly and Tenderly'],
-      ['beforeSermon', 286, 'Wonderful Words of Life'],
-      ['beforeSermon', 312, 'Near the Cross'],
+      ['invocational', 287, 'Softly and Tenderly'],
+      ['postOffering', 286, 'Wonderful Words of Life'],
+      ['postOffering', 312, 'Near the Cross'],
       ['closing', 159, 'The Old Rugged Cross'],
       ['closing', 301, 'Nearer, Still Nearer'],
       ['closing', 524, '‘Tis So Sweet To Trust in Jesus'],
       ['closing', 143, 'Silent Night, Holy Night'],
+    ]);
+  });
+
+  it('reads an unlabelled hymn before the first prayer as the invocational', () => {
+    const r = parse([
+      'Order of Service for 26 September',
+      'Welcome & Announcements – Ottoline Brack',
+      'Hymn: 12 - Joyful Joyful',
+      'Prayer – Quentin Marlowe',
+      'Hymn: 341 - To God Be The Glory',
+      'Children’s Story',
+      'Hymn: 312 Near the Cross',
+      'Sermon',
+      'Hymn: 301 - Nearer Still Nearer',
+    ]);
+    expect(rows(r)).toEqual([
+      ['invocational', 12, 'Joyful, Joyful, We Adore Thee'],
+      ['postOffering', 341, 'To God Be the Glory'],
+      ['beforeSermon', 312, 'Near the Cross'],
+      ['closing', 301, 'Nearer, Still Nearer'],
+    ]);
+  });
+
+  it('reads an unlabelled hymn before the first offering line as the invocational', () => {
+    const r = parse([
+      'Order of Service for 26 September',
+      'Welcome & Announcements',
+      'Hymn - 499 What A Friend',
+      'Offering – Missions',
+      'Hymn - 341 To God Be The Glory',
+      'Sermon – Pr Alaric Venn',
+      'Hymn – 554 O Let Me Walk - G',
+    ]);
+    expect(rows(r)).toEqual([
+      ['invocational', 499, 'What a Friend We Have in Jesus'],
+      ['postOffering', 341, 'To God Be the Glory'],
+      ['closing', 554, 'O Let Me Walk With Thee'],
+    ]);
+  });
+
+  it('keeps the hymn order when the sheet labels its invocational', () => {
+    const r = parse([
+      'Order of Service for 26 September',
+      'Welcome & Announcements',
+      'Invocational - Holy Holy Holy',
+      'Hymn: 12 - Joyful Joyful',
+      'Prayer',
+      'Hymn: 341 - To God Be The Glory',
+      'Sermon',
+      'Hymn: 301 - Nearer Still Nearer',
+    ]);
+    expect(rows(r)).toEqual([
+      ['invocational', null, 'Holy Holy Holy'],
+      ['postOffering', 12, 'Joyful, Joyful, We Adore Thee'],
+      ['beforeSermon', 341, 'To God Be the Glory'],
+      ['closing', 301, 'Nearer, Still Nearer'],
+    ]);
+  });
+
+  it('keeps the hymn order when the sheet has no prayer or offering line', () => {
+    const r = parse([
+      'Order of Service for 26 September',
+      'Welcome & Announcements',
+      'Hymn: 12 - Joyful Joyful',
+      'Hymn: 341 - To God Be The Glory',
+      'Children’s Story',
+      'Sermon',
+      'Hymn: 301 - Nearer Still Nearer',
+    ]);
+    expect(rows(r)).toEqual([
+      ['postOffering', 12, 'Joyful, Joyful, We Adore Thee'],
+      ['beforeSermon', 341, 'To God Be the Glory'],
+      ['closing', 301, 'Nearer, Still Nearer'],
+    ]);
+  });
+
+  it('does not treat a hymn before a prayer that comes only after the sermon as the invocational', () => {
+    const r = parse([
+      'Order of Service for 26 September',
+      'Welcome & Announcements',
+      'Hymn: 12 - Joyful Joyful',
+      'Sermon',
+      'Prayer',
+      'Hymn: 301 - Nearer Still Nearer',
+    ]);
+    expect(rows(r)).toEqual([
+      ['postOffering', 12, 'Joyful, Joyful, We Adore Thee'],
+      ['closing', 301, 'Nearer, Still Nearer'],
     ]);
   });
 
