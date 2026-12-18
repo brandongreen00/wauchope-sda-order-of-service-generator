@@ -611,6 +611,26 @@ input[type="checkbox"] {
 .song-row__spacer { display: none; }
 .song-row__note { grid-column: 1 / -1; min-width: 0; }
 .song-row__note:empty { display: none; }
+.song-row__note > .field-flag + .song-note { margin-top: var(--s-2); }
+
+/* Hymn history: when the song was last sung. Grey is information; amber (sung in the last two
+   weeks, or twice on this form) is a warning in words and colour, like the "check" flags. */
+.song-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.song-note--amber {
+  display: inline-block;
+  padding: 2px var(--s-2);
+  font-weight: 600;
+  color: var(--amber-text);
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  border-radius: var(--radius-sm);
+}
 
 /* Number first (type 286 and the title fills itself), then the title. */
 .hymn-search {
@@ -667,6 +687,33 @@ input[type="checkbox"] {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* History suggestions: the title, then "14 weeks ago · sung 6 times" on its own line. */
+.suggestions__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.suggestions__meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A group heading ("Never sung here"): plain text, not an option. */
+.suggestions__heading {
+  margin-top: var(--s-1);
+  padding: var(--s-2) var(--s-3) var(--s-1);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+.suggestions__heading:first-child { margin-top: 0; border-top: 0; }
 
 .song-row__opts {
   display: flex;

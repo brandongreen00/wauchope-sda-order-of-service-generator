@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadHymnal, createMatcher } from '../prefill/hymnal.js';
+import SuggestionList, { useDropdown, useHistorySuggestions } from './SuggestionList.jsx';
 
-export default function HymnSearchInput({ value, onChange, describedBy, titlePlaceholder = 'Hymn title' }) {
+// Number box plus title box. Typing a title searches the hymnal. With the hymn history loaded
+// and a `kind` ('hymn' | 'pw'), focusing or tapping an empty title box lists overdue songs and
+// a "Never sung here" group instead.
+export default function HymnSearchInput({ value, onChange, describedBy, titlePlaceholder = 'Hymn title', kind }) {
   const [hymns, setHymns] = useState([]);
   const [results, setResults] = useState([]);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value.title || '');
   const debounceRef = useRef(null);
-  const containerRef = useRef(null);
-  const titleRef = useRef(null);
-  const listRef = useRef(null);
+  const { open, setOpen, containerRef, inputRef: titleRef, listRef, onBlur, onInputKeyDown } = useDropdown();
+
+  // Number and title both empty: with history, the box shows suggestions rather than search results.
+  const isEmpty = (value.number == null || value.number === '') && !query.trim();
+  const history = useHistorySuggestions(kind, open && isEmpty);
+  const historyMode = history.enabled && isEmpty;
 
   useEffect(() => {
     loadHymnal().then(setHymns);
@@ -22,23 +28,14 @@ export default function HymnSearchInput({ value, onChange, describedBy, titlePla
 
   const matcher = useMemo(() => createMatcher(hymns), [hymns]);
 
-  // Close on outside click.
-  useEffect(() => {
-    function handleClick(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
   useEffect(() => () => clearTimeout(debounceRef.current), []);
 
   function handleTitleChange(e) {
     const next = e.target.value;
     setQuery(next);
     onChange({ ...value, title: next });
+    // With history, clearing the title closes the list at once (no flash of suggestions).
+    if (!next.trim() && history.enabled) setOpen(false);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       if (!next.trim() || hymns.length === 0) {
@@ -56,6 +53,8 @@ export default function HymnSearchInput({ value, onChange, describedBy, titlePla
     const raw = e.target.value;
     const num = raw === '' ? null : parseInt(raw, 10);
     const validNum = Number.isFinite(num) ? num : null;
+    // A number typed into an empty box closes the history suggestions.
+    if (historyMode) setOpen(false);
     // Auto-fill the title from the catalogue when the number resolves to a
     // known hymn. If the number is empty or unknown, leave the title alone
     // so a manually typed title is not clobbered.
@@ -73,44 +72,22 @@ export default function HymnSearchInput({ value, onChange, describedBy, titlePla
     setOpen(false);
   }
 
-  // Keyboard: Down arrow moves into the suggestions, Up/Down move between them,
-  // Escape closes the list and returns to the title.
-  const options = () => Array.from(listRef.current?.querySelectorAll('button') ?? []);
-  function handleTitleKeyDown(e) {
-    if (e.key === 'ArrowDown' && open && results.length > 0) {
-      e.preventDefault();
-      options()[0]?.focus();
-    } else if (e.key === 'Escape' && open) {
-      e.preventDefault();
-      setOpen(false);
-    }
+  // Focusing an empty title box, or tapping one that already has focus, opens the suggestions.
+  function openHistory() {
+    if (historyMode) setOpen(true);
   }
-  function handleOptionKeyDown(e, i) {
-    const list = options();
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      list[Math.min(i + 1, list.length - 1)]?.focus();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (i === 0) titleRef.current?.focus();
-      else list[i - 1]?.focus();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      titleRef.current?.focus(); // focus first: the title's onFocus reopens the list
-      setOpen(false);
-    }
-  }
-  // Tabbing to another field closes the list. A blur with no new focus (a tap on a suggestion on
-  // some phones) is left to the outside-click handler, so the tap still picks the hymn.
-  function handleBlur(e) {
-    const next = e.relatedTarget;
-    if (next && containerRef.current && !containerRef.current.contains(next)) setOpen(false);
+  function handleTitleFocus() {
+    if (results.length > 0) setOpen(true);
+    else openHistory();
   }
 
-  const showList = open && results.length > 0;
+  const entries = historyMode
+    ? history.entries
+    : results.map((h) => ({ id: h.number, number: h.number, title: h.title, song: h }));
+  const showList = open && entries.length > 0;
 
   return (
-    <div className="hymn-search" ref={containerRef} onBlur={handleBlur}>
+    <div className="hymn-search" ref={containerRef} onBlur={onBlur}>
       <input
         type="number"
         inputMode="numeric"
@@ -132,24 +109,18 @@ export default function HymnSearchInput({ value, onChange, describedBy, titlePla
         aria-describedby={describedBy}
         value={query}
         onChange={handleTitleChange}
-        onKeyDown={handleTitleKeyDown}
-        onFocus={() => results.length > 0 && setOpen(true)}
+        onKeyDown={(e) => onInputKeyDown(e, showList)}
+        onFocus={handleTitleFocus}
+        onClick={openHistory}
       />
       {showList && (
-        <div className="suggestions" ref={listRef}>
-          {results.map((h, i) => (
-            <button
-              type="button"
-              key={h.number}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pickSuggestion(h)}
-              onKeyDown={(e) => handleOptionKeyDown(e, i)}
-            >
-              <span className="num">{h.number}</span>
-              <span className="suggestions__title">{h.title}</span>
-            </button>
-          ))}
-        </div>
+        <SuggestionList
+          entries={entries}
+          listRef={listRef}
+          inputRef={titleRef}
+          onPick={pickSuggestion}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   );
