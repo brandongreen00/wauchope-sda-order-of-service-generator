@@ -63,6 +63,17 @@ describe('Send, mode Both (the default)', () => {
     expect(buildPdf).toHaveBeenCalledTimes(1); // the same PDF
   });
 
+  it('tells the user a copy goes to them, and not when they are a recipient', async () => {
+    await setup();
+    await press(/^Send$/);
+    expect(screen.getByText('A copy will be sent to you (me@example.org).')).toBeInTheDocument();
+    cleanup();
+    await setup({ saved: { recipients: ['me@example.org'], replyTo: 'me@example.org' } });
+    await press(/^Send$/);
+    expect(screen.getByText('Send to 1 person?')).toBeInTheDocument();
+    expect(screen.queryByText(/A copy will be sent/)).toBeNull();
+  });
+
   it('Cancel sends nothing', async () => {
     const { fetchImpl } = await setup();
     await press(/^Send$/);

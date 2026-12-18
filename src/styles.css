@@ -1387,12 +1387,14 @@ input[type="checkbox"] {
   margin: 0;
   font-weight: 600;
 }
-.send-panel__who {
+.send-panel__who,
+.send-panel__copy {
   font-size: 13px;
   font-weight: 400;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.send-panel__copy { margin-top: 2px; }
 .send-panel__actions {
   display: flex;
   align-items: center;
