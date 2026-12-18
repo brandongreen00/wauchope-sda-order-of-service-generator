@@ -8,7 +8,21 @@
 // removed) so the builder can fall back to it when the left half holds no
 // songs, for a sheet that is not laid out side by side.
 
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+// pdfjs-dist needs Promise.withResolvers (Node 22+); CI runs Node 20. Add it before
+// pdfjs loads, so the import below is dynamic.
+if (typeof Promise.withResolvers !== 'function') {
+  Promise.withResolvers = function withResolvers() {
+    let resolve;
+    let reject;
+    const promise = new this((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+}
+let pdfjs = null;
+const loadPdfjs = async () => (pdfjs ??= await import('pdfjs-dist/legacy/build/pdf.mjs'));
 
 // Two text items whose baselines are this close (in points, scaled by the
 // font size) are on the same printed line.
@@ -70,6 +84,7 @@ export function dropRepeats(lines) {
 //   hasText - false when the PDF holds no text at all (a scanned image).
 export async function extractPdf(data) {
   const bytes = data instanceof Uint8Array && !Buffer.isBuffer(data) ? data : new Uint8Array(data);
+  const { getDocument } = await loadPdfjs();
   const task = getDocument({ data: bytes, verbosity: 0, isEvalSupported: false, useSystemFonts: false });
   const doc = await task.promise;
   const pages = doc.numPages;
