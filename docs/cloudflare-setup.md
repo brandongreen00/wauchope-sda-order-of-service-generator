@@ -114,6 +114,60 @@ Chrome loaded the signed-in form and downloaded a one-page landscape A4 PDF with
 - [ ] Signed in on the phone and on the PC: fill in a service, press Generate PDF, and the PDF downloads. Open the browser console (PC) and confirm there are no Content Security Policy errors. If the PDF fails with a "worker-src" or "script-src" error, tell the agent; the policy needs one more allowance.
 - [ ] After the session ends (or after clearing cookies), the app reports being signed out instead of showing an error.
 
+## Part 3: notifications
+
+The ⋮ menu at the top right of the app (worship.brandongreen.app only, never the GitHub Pages copy) has a Notifications item. Each signed-in person can have a notification sent to their phone or computer:
+
+- **When the emails are in**: once the bulletin and the pastor's worship email with the hymns for the coming Sabbath have both arrived. The Worker checks each time it accepts an email.
+- **Friday reminder**: at 7:00 am on Friday (AEST or AEDT, each person's choice) if either is still missing.
+
+Each is sent at most once per person per Sabbath. Until the two VAPID secrets below exist, the Worker treats notifications as off: the menu does not appear, the email intake does nothing extra and the Friday check does nothing. Merging the code is safe before these steps.
+
+### 1. Make the push keys (on the PC)
+
+1. In the repo folder run `npm run vapid:keys`. It makes a key pair on the PC (nothing is sent anywhere) and prints two lines, `VAPID_PUBLIC_KEY=...` and `VAPID_PRIVATE_KEY=...`.
+2. Keep the terminal open for the next step. Do not save the values in the repo, paste them in chat or screenshot them. If the private key leaks, make a new pair and set both again. Every device then has to turn notifications off and on again.
+
+### 2. Set the secrets
+
+From the repo folder, after `npx wrangler login`:
+
+1. `npx wrangler secret put VAPID_PUBLIC_KEY`, then paste the public value at the prompt.
+2. `npx wrangler secret put VAPID_PRIVATE_KEY`, then paste the private value.
+3. Optional: `npx wrangler secret put VAPID_SUBJECT` with a contact the push services (Apple, Google, Mozilla) can use about problems, `mailto:` followed by an address, or an `https:` URL. Without it the Worker sends `https://worship.brandongreen.app`. Apple refuses a subject that is not a `mailto:` or `https:` URL.
+
+Each `secret put` takes effect at once on the deployed Worker, with no new deploy. Clear both VAPID secrets (`npx wrangler secret delete ...`) to turn notifications off again.
+
+### 3. Turn on the Friday reminder
+
+In `wrangler.jsonc`, remove the `//` in front of the `"triggers"` line:
+
+```jsonc
+"triggers": { "crons": ["0 20 * * THU", "0 21 * * THU"] },
+```
+
+Commit and merge it; the deploy picks it up. Cron Triggers run in UTC: Thursday 20:00 UTC is Friday 7:00 am AEDT and Thursday 21:00 UTC is Friday 7:00 am AEST. Each run sends only to the people who chose that zone. The Free plan allows 5 Cron Triggers per account, and these are 2 of them, so the account's other Workers must use no more than 3. If the deploy fails on the crons, that limit is the likely cause. Without the crons, "When the emails are in" still works; only the Friday reminder (and its catch-up described below) does not run.
+
+### 4. Turn it on on a phone
+
+- **iPhone or iPad (iOS or iPadOS 16.4 or later)**: Web Push works only in a web app on the Home Screen ([WebKit blog](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)). In Safari, open worship.brandongreen.app, tap Share, then Add to Home Screen. Open it from the Home Screen, and sign in to Access there if it asks (a Home Screen app may keep its own sign-in, apart from Safari's). Then open ⋮, Notifications, Turn on notifications, and allow the prompt.
+- **Android (Chrome), Windows, Mac**: open ⋮, Notifications, Turn on notifications in the browser and allow the prompt.
+- Tap **Send test notification** to check. If it says it could not be delivered, turn notifications off and on again on that device.
+
+A person can turn on up to 5 devices. The two choices and the time zone are per person, so changing them on one device changes them on all of that person's devices.
+
+### What it stores and costs
+
+All of it is in the existing `MAIL` KV namespace, on the Free plan:
+
+- `user:<hash>`: one key per person with their choices and devices. The key is a SHA-256 of the sign-in email. The email itself is not stored.
+- `sent:<ready|reminder>:<sabbath>:<hash>`: a marker that a notification went out. It expires after 10 days.
+- `digest:<hash>`: a small summary of each accepted email (which Sabbath, which hymn slots are filled; no names or text from the body beyond a 120-character subject). It expires after 8 weeks.
+
+An ordinary week writes about 10 KV keys (each accepted email, each notification marker and each settings change), far under the Free plan's 1,000 writes a day. Reading an email for its summary takes a few milliseconds of CPU, and a large bulletin can briefly take more than the Free plan's 10 ms per invocation. Cloudflare allows an occasional overrun ([limits](https://developers.cloudflare.com/workers/platform/limits/)). If a summary still fails, the mail itself is already stored, and the Friday run makes up to 3 missing summaries before it checks. Email received before the VAPID secrets were set is summarised the same way, on the first Friday run.
+
+The Worker logs one line per check (`notify-ready`, `notify-friday`, or `...-error`) without email addresses or push endpoints. `npx wrangler tail` shows them live.
+
 ## Inspecting what the Worker stored (from the PC)
 
 After `npx wrangler login` on the PC, these read the Worker's storage without opening the dashboard:
@@ -122,5 +176,6 @@ After `npx wrangler login` on the PC, these read the Worker's storage without op
 - Save one as a file (keep it in the git-ignored `test/fixtures-private/`): `npx wrangler kv key get "<key>" --binding MAIL --remote > test/fixtures-private/<name>.eml`
 - List genuine mail once verified mode is on: `npx wrangler kv key list --binding MAIL --remote --prefix mail:`
 - Watch the Worker's log lines live (rejection reasons, spike header summaries): `npx wrangler tail`
+- List who has notifications on (hashes only) and the markers sent: `npx wrangler kv key list --binding MAIL --remote --prefix user:` and `--prefix sent:`
 
 Treat sample logs and KV metadata as private. The [sample handler](../worker/index.js) records the full From address. Keep those records out of the public repository.

@@ -154,6 +154,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
 
 /* ---------- Masthead ---------- */
 .masthead {
+  position: relative;
   background: var(--brand);
   color: #fff;
   padding: calc(var(--s-6) + env(safe-area-inset-top)) var(--gutter) calc(var(--s-10) + var(--s-2));
@@ -189,6 +190,142 @@ a { color: var(--accent); text-underline-offset: 2px; }
   font-size: 15px;
   line-height: 1.5;
   color: var(--brand-lede);
+}
+
+/* ---------- Settings menu (the masthead's ⋮, Cloudflare copy) ---------- */
+.app-menu {
+  position: absolute;
+  top: calc(var(--s-2) + env(safe-area-inset-top));
+  right: calc(var(--s-2) + env(safe-area-inset-right));
+  z-index: 20;
+}
+
+.app-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.app-menu__button .icon { width: 24px; height: 24px; }
+.app-menu__button:hover,
+.app-menu__button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); }
+.app-menu__button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.app-menu__list {
+  position: absolute;
+  top: calc(100% + var(--s-1));
+  right: 0;
+  min-width: 220px;
+  margin: 0;
+  padding: var(--s-1);
+  list-style: none;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.app-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--s-3);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.app-menu__item .icon { color: var(--muted); }
+.app-menu__item:hover,
+.app-menu__item:focus-visible { background: var(--accent-tint); outline: none; }
+
+.app-panel__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(20, 20, 18, 0.45);
+}
+
+.app-panel {
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--s-5) var(--s-5) calc(var(--s-5) + env(safe-area-inset-bottom));
+  color: var(--text);
+  background: var(--surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-lg);
+}
+
+.app-panel:focus { outline: none; }
+
+.app-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.app-panel__title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.app-panel__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  margin-right: calc(-1 * var(--s-2));
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.app-panel__close:hover { background: var(--hover-overlay); color: var(--text); }
+
+.notify { display: flex; flex-direction: column; gap: var(--s-4); font-size: 15px; line-height: 1.5; }
+.notify__lede, .notify__note { color: var(--muted); }
+.notify__note ol { margin: var(--s-2) 0 0; padding-left: var(--s-5); }
+.notify__choices { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.notify__zone { display: flex; flex-direction: column; gap: var(--s-1); font-weight: 600; }
+.notify__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.notify__status { min-height: 1.5em; font-size: 14px; color: var(--muted); }
+.notify__status:empty { display: none; }
+
+@media (min-width: 720px) {
+  .app-menu {
+    top: calc(var(--s-4) + env(safe-area-inset-top));
+    right: calc(var(--s-4) + env(safe-area-inset-right));
+  }
+
+  .app-panel__backdrop { align-items: flex-start; padding-top: 10vh; }
+  .app-panel { max-width: 480px; border-radius: var(--radius-lg); }
 }
 
 /* ---------- Page ---------- */

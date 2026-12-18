@@ -54,11 +54,16 @@ export async function messageKey(headers, bytes) {
 const plain = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
 const logReject = (reason, extra = {}) => console.log(JSON.stringify({ kind: 'rejected', reason, ...extra }));
 
-export async function handleVerifiedEmail(message, env) {
+/**
+ * `onStored({ key, kind, receivedAt, bytes })` runs after an email is stored (the notifications'
+ * check). Its failure is logged and never fails the intake: the email is already saved.
+ */
+export async function handleVerifiedEmail(message, env, { onStored } = {}) {
   if (String(message.to).toLowerCase() !== String(env.INBOUND_ADDRESS).toLowerCase()) {
     message.setReject('Unknown address');
     return;
   }
+  let stored = null;
   try {
     if (message.rawSize > MAX_RAW_BYTES) {
       message.setReject('Message too large');
@@ -97,7 +102,8 @@ export async function handleVerifiedEmail(message, env) {
     }
 
     const receivedAt = new Date().toISOString();
-    await env.MAIL.put(await messageKey(headers, bytes), bytes, {
+    const key = await messageKey(headers, bytes);
+    await env.MAIL.put(key, bytes, {
       expirationTtl: MAIL_TTL,
       metadata: {
         kind: result.kind,
@@ -106,8 +112,16 @@ export async function handleVerifiedEmail(message, env) {
         date: plain(headers.find((h) => h.lname === 'date')?.value, 64),
       },
     });
+    stored = { key, kind: result.kind, receivedAt, bytes: new Uint8Array(bytes) };
   } catch (err) {
     console.log(JSON.stringify({ kind: 'intake-error', error: String(err && err.message ? err.message : err) }));
     throw err;
+  }
+  if (stored && onStored) {
+    try {
+      await onStored(stored);
+    } catch (err) {
+      console.log(JSON.stringify({ kind: 'notify-error', error: String(err && err.message ? err.message : err) }));
+    }
   }
 }

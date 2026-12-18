@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { build } from 'vite';
-import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -62,5 +62,30 @@ describe('build variants', () => {
     const REFRESH = 'Reading emails';
     for (const js of jsFiles(pagesDir)) expect(js).not.toContain(REFRESH);
     expect(jsFiles(cfDir).some((js) => js.includes(REFRESH))).toBe(true);
+  });
+
+  it('only the Cloudflare build is a Home Screen app (manifest, service worker, icons)', () => {
+    const cfHtml = readFileSync(join(cfDir, 'index.html'), 'utf8');
+    expect(cfHtml).toContain('<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">');
+    expect(cfHtml).toContain('rel="apple-touch-icon"');
+    for (const f of ['sw.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png']) {
+      expect(existsSync(join(cfDir, f)), f).toBe(true);
+    }
+    const manifest = JSON.parse(readFileSync(join(cfDir, 'manifest.webmanifest'), 'utf8'));
+    expect(manifest.display).toBe('standalone');
+
+    const pagesHtml = readFileSync(join(pagesDir, 'index.html'), 'utf8');
+    expect(pagesHtml).not.toContain('manifest');
+    expect(pagesHtml).not.toContain('apple-touch-icon');
+    for (const f of ['sw.js', 'manifest.webmanifest', 'icons']) expect(existsSync(join(pagesDir, f)), f).toBe(false);
+  });
+
+  it('only the Cloudflare build has the settings menu and notifications', () => {
+    for (const js of jsFiles(pagesDir)) {
+      for (const word of ['app-menu', 'api/notify', 'pushManager', 'Send test notification']) expect(js).not.toContain(word);
+    }
+    const cf = jsFiles(cfDir);
+    expect(cf.some((js) => js.includes('app-menu'))).toBe(true);
+    expect(cf.some((js) => js.includes('pushManager'))).toBe(true);
   });
 });
