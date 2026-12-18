@@ -41,6 +41,13 @@ export function worshipSubjectRank(subject) {
   return 1;
 }
 
+// An item may carry its readers' results already (`item.reads.bulletin`, `item.reads.worship`, in the
+// shapes readBulletin and readWorshipEmail return): the Worker keeps a small digest of each email so
+// it never parses more than the one that just arrived (see readiness.js). Otherwise the item's
+// `parsed` email is read here.
+const readBulletinOf = (item) => item.reads?.bulletin ?? readBulletin(item.parsed);
+const readWorshipOf = (item, matcher) => item.reads?.worship ?? readWorshipEmail(item.parsed, matcher);
+
 export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) {
   const sabbath = comingSabbath(now);
   const nowMs = now.getTime();
@@ -69,7 +76,7 @@ export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) 
       continue;
     }
     if (item.kind === 'bulletin' || item.kind === 'forward') {
-      const read = readBulletin(item.parsed);
+      const read = readBulletinOf(item);
       if (read.thisWeek || read.nextWeek) {
         bulletins.push({ item, read });
         continue;
@@ -82,7 +89,7 @@ export function assemblePrefill({ items = [], now = new Date(), matcher } = {}) 
     if (item.kind === 'pastor' || item.kind === 'forward') {
       // A newsletter is never the worship email, whatever its body says.
       if (worshipSubjectRank(item.parsed.subject) === 0) continue;
-      const read = readWorshipEmail(item.parsed, matcher);
+      const read = readWorshipOf(item, matcher);
       if (read.isWorship) {
         worships.push({ item, read });
         continue;

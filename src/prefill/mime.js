@@ -1,7 +1,7 @@
 import PostalMime from 'postal-mime';
 
 // Turns a raw email into plain strings. Nothing here returns markup or DOM nodes,
-// and the parsed HTML lives only in an inert DOMParser document.
+// and the parsed HTML lives only in an inert document (DOMParser's, or parse5's in the Worker).
 
 const MAX_LINE_CHARS = 200;
 const MAX_LINES = 5000;
@@ -36,27 +36,41 @@ const BLOCK_TAGS = new Set([
 ]);
 const HIDDEN_STYLE = /display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all|(?:^|;)\s*(?:max-height|height|font-size)\s*:\s*0(?:px|pt|em)?\s*(?:;|$)/i;
 
-function isHidden(el) {
-  if (el.hasAttribute('hidden')) return true;
-  const style = el.getAttribute('style');
+// The walk below reads a parsed HTML tree through a small adapter, so the browser (DOMParser)
+// and the Worker (parse5, see worker/html.js; Workers have no DOMParser) share one reading of an
+// email. An adapter is { body(html) -> node | null, children(node) -> node[], isText(node),
+// isElement(node), text(node), tag(node) (upper-case), attr(node, name) -> string | null }.
+export const domHtml = {
+  body: (html) => new DOMParser().parseFromString(html, 'text/html').body,
+  children: (node) => Array.from(node.childNodes),
+  isText: (node) => node.nodeType === 3,
+  isElement: (node) => node.nodeType === 1,
+  text: (node) => node.nodeValue,
+  tag: (node) => node.tagName.toUpperCase(),
+  attr: (node, name) => node.getAttribute(name),
+};
+
+function isHidden(html, el) {
+  if (html.attr(el, 'hidden') != null) return true;
+  const style = html.attr(el, 'style');
   if (style && HIDDEN_STYLE.test(style)) return true;
-  const cls = el.getAttribute('class');
+  const cls = html.attr(el, 'class');
   if (cls && /preheader|preview-?text|mso-hide/i.test(cls)) return true;
   return false;
 }
 
 // Plain-text lines from an HTML string. Block elements and <br> break lines;
 // table cells are joined with a space.
-export function htmlToLines(html) {
-  const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html');
+export function htmlToLines(source, html = domHtml) {
+  const body = html.body(String(source ?? ''));
   const parts = [];
   const walk = (node) => {
-    for (const child of Array.from(node.childNodes)) {
-      if (child.nodeType === 3) {
-        parts.push(child.nodeValue);
-      } else if (child.nodeType === 1) {
-        const tag = child.tagName.toUpperCase();
-        if (DROP_TAGS.has(tag) || isHidden(child)) continue;
+    for (const child of html.children(node)) {
+      if (html.isText(child)) {
+        parts.push(html.text(child));
+      } else if (html.isElement(child)) {
+        const tag = html.tag(child);
+        if (DROP_TAGS.has(tag) || isHidden(html, child)) continue;
         const block = BLOCK_TAGS.has(tag);
         if (block) parts.push('\n');
         else if (tag === 'TD' || tag === 'TH') parts.push(' ');
@@ -66,7 +80,7 @@ export function htmlToLines(html) {
       }
     }
   };
-  if (doc.body) walk(doc.body);
+  if (body) walk(body);
   return textToLines(parts.join(''));
 }
 
@@ -101,7 +115,8 @@ function innerMessage(parsed) {
   return candidates.find((a) => String(a.mimeType ?? '').toLowerCase() === 'message/rfc822' && a.content) ?? null;
 }
 
-export async function parseEmail(raw) {
+// `html` is the tree adapter for HTML parts (domHtml in the browser).
+export async function parseEmail(raw, { html = domHtml } = {}) {
   let parsed = await parseOnce(raw);
   let isAttachmentForward = false;
   for (let depth = 0; depth < MAX_FORWARD_DEPTH; depth++) {
@@ -116,7 +131,7 @@ export async function parseEmail(raw) {
     parsed = next;
     isAttachmentForward = true;
   }
-  let lines = parsed.html ? htmlToLines(parsed.html) : [];
+  let lines = parsed.html ? htmlToLines(parsed.html, html) : [];
   if (!lines.length && parsed.text) lines = textToLines(parsed.text);
   return {
     from: parsed.from?.address ?? '',
