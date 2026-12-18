@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { loadSettings, sendProblem, subscribeSettings, withDefaults } from '../send/settings.js';
+import { copyAddress } from '../send/address.js';
 import { errorText, fetchSendConfig, newIdempotencyKey, sendFromApp, shareOrDownload } from '../send/client.js';
 
 // The Send button beside Generate PDF (Cloudflare build only: App leaves it out of the Pages build).
@@ -145,6 +146,8 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
   };
 
   const n = settings.recipients.length;
+  // The Worker adds the sender as a cc (their sign-in address, else the reply address); say so here.
+  const copyTo = copyAddress({ accessEmail: config?.email, replyTo: settings.replyTo, to: settings.recipients });
   const label = phase === 'building' ? 'Preparing…' : phase === 'sending' ? 'Sending…' : mode === 'share' ? 'Share' : 'Send';
   return (
     <div className="send-panel">
@@ -153,6 +156,7 @@ export default function SendPanel({ base = '/', buildPdf, storage, nav, fetchImp
           <p className="send-panel__question">
             Send to {people(n)}?
             <span className="send-panel__who">{settings.recipients.join(', ')}</span>
+            {copyTo ? <span className="send-panel__copy">A copy will be sent to you ({copyTo}).</span> : null}
           </p>
           <div className="send-panel__actions">
             <button type="button" className="btn btn-sm" onClick={() => setPhase('idle')}>Cancel</button>

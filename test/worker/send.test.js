@@ -99,7 +99,7 @@ describe('POST /api/send', () => {
       'Idempotency-Key': 'oos-send/0f8fad5b-d9cb-469f-a165-70867728950e',
     });
     const sent = JSON.parse(init.body);
-    expect(Object.keys(sent).sort()).toEqual(['attachments', 'from', 'html', 'reply_to', 'subject', 'text', 'to']);
+    expect(Object.keys(sent).sort()).toEqual(['attachments', 'cc', 'from', 'html', 'reply_to', 'subject', 'text', 'to']);
     expect(sent.from).toBe('"Sam via Order of Service" <worship@send.example.org>');
     expect(sent.to).toEqual(['a@example.org', 'b@example.com']);
     expect(sent.reply_to).toBe('me@example.net');
@@ -115,6 +115,52 @@ describe('POST /api/send', () => {
     expect(key).not.toContain('@');
     expect(value).toBe('1');
     expect(opts).toEqual({ expirationTtl: 172800 });
+  });
+
+  describe('the sender\'s copy (cc)', () => {
+    const sentBody = (r) => JSON.parse(r.fetchImpl.mock.calls[0][1].body);
+
+    it('adds the signed-in address as a cc array', async () => {
+      const r = await send();
+      const sent = sentBody(r);
+      expect(sent.cc).toEqual([USER]);
+      expect(sent.to).toEqual(['a@example.org', 'b@example.com']);
+      expect(sent.reply_to).toBe('me@example.net');
+    });
+
+    it('uses the Access address, not the reply address, when both exist', async () => {
+      const sent = sentBody(await send(body({ replyTo: 'other@example.net' })));
+      expect(sent.cc).toEqual([USER]);
+    });
+
+    it('falls back to the reply address when Access gives no usable address', async () => {
+      const verify = vi.fn(async () => ({ ok: true, email: '' }));
+      const fetchImpl = resendOk();
+      const handler = createFetchHandler({ verify, send: { fetchImpl } });
+      const res = await handler(new Request(`${ORIGIN}/api/send`, { method: 'POST', headers: own, body: JSON.stringify(body()) }), makeEnv(), {});
+      expect(res.status).toBe(200);
+      expect(JSON.parse(fetchImpl.mock.calls[0][1].body).cc).toEqual(['me@example.net']);
+    });
+
+    it('ignores a cc field sent by the browser', async () => {
+      const sent = sentBody(await send(body({ cc: ['evil@example.com'], bcc: ['evil@example.com'] })));
+      expect(sent.cc).toEqual([USER]);
+      expect(sent.bcc).toBeUndefined();
+    });
+
+    it('adds no cc when the sender is already a recipient (any case)', async () => {
+      const sent = sentBody(await send(body({ to: ['a@example.org', 'O@Example.org'] })));
+      expect('cc' in sent).toBe(false);
+    });
+
+    it('does not count toward the recipient limit or the daily count', async () => {
+      const to = Array.from({ length: 10 }, (_, i) => `p${i}@example.net`);
+      const r = await send(body({ to }));
+      expect(r.res.status).toBe(200);
+      expect(await r.res.json()).toMatchObject({ sent: 10 });
+      expect(sentBody(r).cc).toEqual([USER]);
+      expect(r.env.MAIL.put.mock.calls[0][1]).toBe('1');
+    });
   });
 
   it('shows the sign-in email when no name is given, and sends without an Idempotency-Key when none is given', async () => {

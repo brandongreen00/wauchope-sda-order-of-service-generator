@@ -45,3 +45,16 @@ export function parseAddressList(value, max = MAX_RECIPIENTS) {
   }
   return out;
 }
+
+/**
+ * The address that gets a copy of a sent email: the signed-in user's own address, else the reply
+ * address; null when neither is valid or the address is already one of the recipients. Worked out
+ * the same way by the Worker (which decides) and by the app (which tells the user).
+ */
+export function copyAddress({ accessEmail, replyTo, to = [] }) {
+  const own = normaliseEmail(accessEmail);
+  const fallback = normaliseEmail(replyTo);
+  const address = isEmail(own) ? own : isEmail(fallback) ? fallback : null;
+  if (!address || to.some((r) => sameEmail(r, address))) return null;
+  return address;
+}

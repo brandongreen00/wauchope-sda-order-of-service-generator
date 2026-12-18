@@ -9,13 +9,13 @@
 //
 // Resend's request (https://resend.com/docs/api-reference/emails/send-email): POST
 // https://api.resend.com/emails with "Authorization: Bearer <key>" and a JSON body of from, to
-// (an array of strings, max 50), subject, reply_to, html, text and attachments, where each
+// (an array of strings, max 50), cc (a string or an array), subject, reply_to, html, text and attachments, where each
 // attachment is { filename, content } and content is "a buffer or Base64 string"; the content type
 // is "derived from the filename property" when not set. An optional Idempotency-Key header (unique
 // per request, at most 256 characters, kept 24 hours) stops a retried request from sending twice.
 // The answer is { id }. Errors: https://resend.com/docs/api-reference/errors.
 import { jsonResponse } from './routing.js';
-import { MAX_RECIPIENTS, isEmail, normaliseEmail, parseAddressList, sameEmail } from '../src/send/address.js';
+import { MAX_RECIPIENTS, copyAddress, isEmail, normaliseEmail, parseAddressList, sameEmail } from '../src/send/address.js';
 
 export const RESEND_URL = 'https://api.resend.com/emails';
 export const MAX_PDF_BYTES = 2 * 1024 * 1024;
@@ -200,6 +200,10 @@ export async function handleSend(request, env, auth, { fetchImpl = (...a) => fet
   if (count >= DAILY_LIMIT) return jsonResponse({ error: 'daily_limit', limit: DAILY_LIMIT }, 429);
 
   const sender = msg.name || auth.email;
+  // The sender gets a copy (Resend adds none itself): the signed-in address, else the reply address,
+  // and none when they are already a recipient. Worked out here; the browser sends no cc.
+  // A cc does not count toward MAX_RECIPIENTS or the daily count.
+  const cc = copyAddress({ accessEmail: auth.email, replyTo: msg.replyTo, to: msg.to });
   const { subject, filename, text: plain, html } = composeEmail({ date: msg.date, sender });
   const headers = { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' };
   if (msg.idempotencyKey) headers['Idempotency-Key'] = `oos-send/${msg.idempotencyKey}`;
@@ -212,6 +216,7 @@ export async function handleSend(request, env, auth, { fetchImpl = (...a) => fet
       body: JSON.stringify({
         from: `"${cleanName(sender)} via Order of Service" <${fromAddress(env)}>`,
         to: msg.to,
+        ...(cc ? { cc: [cc] } : {}),
         reply_to: msg.replyTo,
         subject,
         text: plain,
