@@ -22,7 +22,7 @@ The requirements did not settle these. Each is one line; strike any you disagree
 **How a song is recognised (R3)**
 6. A hymnal number from 1 to 695 identifies the song. A song typed with no number but whose title exactly matches one hymnal title (after the existing spelling and punctuation clean-up) gets that number. Close-but-not-exact titles are not merged.
 7. A number outside 1 to 695 (for example "1024 Holy Holy" from another songbook) is dropped and the song is known by its title.
-8. When a PDF's number and title disagree, the number wins and the hymnal's title is stored; the disagreement is listed in the first-load report.
+8. ~~When a PDF's number and title disagree, the number wins and the hymnal's title is stored.~~ Changed by the owner on 18 Dec 2026: when a PDF's number and title name different hymns, the song is left out (only correctly numbered hymns are kept) and listed in the first-load report. A hymn named by its first line (671) still counts as a match.
 9. A title shared by two hymnal hymns (for example "Holy, Holy, Holy" 73 and 661) with no number is known by its title only.
 
 **Notes on the form**
